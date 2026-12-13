@@ -1,0 +1,12 @@
+# Raw dataset (downloaded from Zenodo, never committed)
+data/
+*.zip
+*.dat
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+.pytest_cache/
