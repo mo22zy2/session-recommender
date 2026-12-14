@@ -103,22 +103,26 @@ test sessions (`src/evaluate.py`).
 | Method | HR@10 | MRR@10 | NDCG@10 | HR@20 | MRR@20 | Coverage@10 |
 |---|---|---|---|---|---|---|
 | Markov chain | **0.496** | **0.255** | **0.312** | **0.590** | **0.261** | 10,450 |
+| SR-SAN (DL) | 0.406 | 0.200 | 0.249 | 0.510 | 0.208 | **12,377** |
 | PrefixSpan (mining) | 0.386 | 0.211 | 0.252 | 0.454 | 0.215 | 7,717 |
 | Popularity | 0.003 | 0.001 | 0.002 | 0.006 | 0.001 | 10 |
-| SR-SAN (DL) | *pending Colab run* | | | | | |
 
 Discussion:
 
 - **Markov wins on this test set.** Sessions are short and the last click is
   highly predictive of the next one (repeats and co-viewed items), which is
   exactly what a first-order chain captures.
-- **PrefixSpan is clearly above popularity but below Markov**: mined patterns
-  only match a fraction of sessions and back off often. Mining more sessions
-  (1/16 vs 1/64) was the single biggest improvement for this method.
+- **SR-SAN is second on HR@10** (0.406) and recommends by far the most diverse
+  catalogue (12,377 items in the top-10 vs 10,450 for Markov) - it generalizes
+  better beyond repeats, but on this short-session data it does not beat the
+  simple chain.
+- **PrefixSpan is close behind** (0.386) and clearly above popularity: mined
+  patterns only match a fraction of sessions and back off often, but mining
+  more sessions (1/16 vs 1/64) was the single biggest improvement for this method.
 - **Popularity is nearly useless at top-10** with 34,730 items - consistent with
   the literature (the SR-SAN paper reports ≈0.7% P@20 for POP).
-- The DL row will be added after the Colab run; on the paper's 1/64 setup it is
-  expected to beat both here.
+- SR-SAN is below the paper's figure (P@20 ≈ 0.71): we train on a 1/64 sample
+  with default hyperparameters for 12 epochs, while the paper tunes the model.
 
 ## 9. Interface
 
@@ -133,6 +137,9 @@ Method comparison (metric table + chart), About.
   test set is the last day only, so absolute numbers are not comparable to
   full-data benchmarks.
 - Single run per model (no confidence intervals).
+- Protocol caveat: SR-SAN is scored on all 47,532 prefix samples (as in the
+  paper), while the CPU methods are scored on the final prefix of each of the
+  13,291 test sessions - so the DL numbers are not perfectly apples-to-apples.
 - The mined patterns are learned from 1/16 of the training sessions to bound runtime.
 - The local app cannot run SR-SAN live (no torch on the CPU machine): its
   predictions are precomputed on Colab and loaded from
