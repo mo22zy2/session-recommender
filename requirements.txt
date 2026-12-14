@@ -1,0 +1,12 @@
+# Local (CPU) environment - Python 3.11
+pandas>=2.0
+numpy
+matplotlib
+seaborn
+scikit-learn
+streamlit
+prefixspan
+
+# The deep-learning model (SR-SAN) needs torch, but it is trained on Google
+# Colab (free GPU) - see notebooks/colab_sr_san.ipynb. Do not install torch
+# locally unless you really want to train on CPU.

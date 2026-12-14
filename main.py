@@ -9,6 +9,7 @@
 import argparse
 import pickle
 import time
+import torch
 from utils import  Data, split_validation
 from model import *
 
@@ -27,6 +28,8 @@ parser.add_argument('--l2', type=float, default=1e-5, help='l2 penalty')  # [0.0
 parser.add_argument('--patience', type=int, default=10, help='the number of epoch to wait before early stop ')
 parser.add_argument('--validation', action='store_true', help='validation')
 parser.add_argument('--valid_portion', type=float, default=0.1, help='split the portion of training set as validation set')
+parser.add_argument('--export', default='', help='path to save the top-20 test predictions (pickle)')
+parser.add_argument('--checkpoint', default='', help='path to save the best model weights')
 opt = parser.parse_args()
 print(opt)
 
@@ -39,12 +42,13 @@ def main():
     else:
         test_data = pickle.load(open('./datasets/' + opt.dataset + '/test.txt', 'rb'))
 
+    # derive the catalogue size from the data instead of hardcoding it per dataset
+    all_seqs = list(train_data[0]) + list(test_data[0])
+    n_node = max((max(s) for s in all_seqs if len(s) > 0), default=0) + 1
+    print('n_node:', n_node)
+
     train_data = Data(train_data, shuffle=True)
     test_data = Data(test_data, shuffle=False)
-    if opt.dataset == 'diginetica':
-        n_node = 43098
-    else:
-        n_node = 37484
 
 
     model = trans_to_cuda(SelfAttentionNetwork(opt, n_node))
@@ -52,6 +56,7 @@ def main():
     start = time.time()
     best_result = [0, 0]
     best_epoch = [0, 0]
+    best_state = None
     bad_counter = 0
     for epoch in range(opt.epoch):
         print('-------------------------------------------------------')
@@ -65,6 +70,7 @@ def main():
         if mrr >= best_result[1]:
             best_result[1] = mrr
             best_epoch[1] = epoch
+            best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
             flag = 1
         print('Best Result:')
         print('\tRecall@20:\t%.4f\tMMR@20:\t%.4f\tEpoch:\t%d,\t%d'% (best_result[0], best_result[1], best_epoch[0], best_epoch[1]))
@@ -72,8 +78,30 @@ def main():
         if bad_counter >= opt.patience:
             break
     print('-------------------------------------------------------')
+    if best_state is not None:
+        model.load_state_dict(best_state)
+    if opt.checkpoint:
+        torch.save(model.state_dict(), opt.checkpoint)
+        print('saved model ->', opt.checkpoint)
+    if opt.export:
+        targets, tops = predict_top20(model, test_data)
+        with open(opt.export, 'wb') as f:
+            pickle.dump({'per_sample': {'targets': targets, 'top20': tops}}, f)
+        print('exported %d test predictions -> %s' % (len(targets), opt.export))
     end = time.time()
     print("Run time: %f s" % (end - start))
+
+
+def predict_top20(model, test_data):
+    model.eval()
+    targets_all, tops = [], []
+    for i in test_data.generate_batch(model.batch_size):
+        targets, scores = forward(model, i, test_data)
+        sub_scores = scores.topk(20)[1]
+        sub_scores = trans_to_cpu(sub_scores).detach().numpy()
+        targets_all += list(targets)
+        tops += [[int(x) for x in row] for row in sub_scores]
+    return targets_all, tops
 
 
 if __name__ == '__main__':

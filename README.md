@@ -50,7 +50,18 @@ session-recommender/
 ├── data/
 │   └── raw/            # yoochoose-clicks.dat, yoochoose-buys.dat (not committed)
 ├── src/                # preprocessing, models, evaluation
-├── notebooks/          # experiments and EDA
+│   ├── data_pipeline.py   # cleaning + preparation + SR-SAN splits
+│   ├── eda.py             # exploration figures (before/after preparation)
+│   ├── recommenders.py    # popularity / Markov / PrefixSpan
+│   └── evaluate.py        # shared top-k evaluation of all methods
+├── notebooks/
+│   └── colab_sr_san.ipynb  # SR-SAN training on a free Colab GPU
+├── scripts/
+│   └── download_data.sh   # fetch the raw dataset from Zenodo
+├── reports/               # results tables and figures (committed)
+├── app.py                 # Streamlit interface
+├── main.py model.py utils.py datasets/preprocess.py  # SR-SAN reference code
+├── docs/SR-SAN.md         # original SR-SAN implementation notes
 ├── .gitignore
 ├── README.md
 └── requirements.txt
@@ -58,11 +69,37 @@ session-recommender/
 
 ## Roadmap
 
-- [ ] Data preprocessing: filter short sessions, split train/test by time
-- [ ] Baselines: popularity, item co-occurrence, item-kNN
-- [ ] Neural models: GRU4Rec, SASRec
-- [ ] Evaluation: Recall@K, MRR@K, NDCG@K
-- [ ] Serving API for real-time recommendations
+- [x] Data preprocessing: filter short sessions, split train/test by time
+- [x] Baselines: popularity, item co-occurrence (Markov), PrefixSpan mining
+- [x] Neural model: SR-SAN (trained on Colab)
+- [x] Evaluation: Recall@K, MRR@K, NDCG@K
+- [ ] Serving API for real-time recommendations (Streamlit app provided instead)
+
+## How to run
+
+```bash
+# 0. environment (Python 3.11)
+pip install -r requirements.txt
+
+# 1. get the data (~1.4 GB, kept out of git)
+bash scripts/download_data.sh
+
+# 2. clean + prepare + build the SR-SAN splits
+python src/data_pipeline.py
+
+# 3. before/after exploration figures -> reports/figures/
+python src/eda.py
+
+# 4. CPU baselines + comparison table -> reports/results.csv
+python src/evaluate.py
+
+# 5. SR-SAN (needs torch/GPU): open notebooks/colab_sr_san.ipynb on Colab,
+#    upload data/processed/{train_1_64.txt,test.txt,sessions_test.pkl},
+#    train, download dl_predictions.pkl into data/processed/ and rerun step 4
+
+# 6. interface
+streamlit run app.py
+```
 
 ## Requirements
 
