@@ -148,11 +148,11 @@ class PrefixSpanRecommender(BaseRecommender):
         return ranked[:k]
 
 
-def build_all(train_sessions, mining_sessions=None, verbose=True):
+def build_all(train_sessions, mining_sessions=None, mining_kwargs=None, verbose=True):
     """Fit the three CPU models. mining_sessions limits PrefixSpan cost."""
     pop = PopularityRecommender().fit(train_sessions)
     markov = MarkovRecommender().fit(train_sessions)
-    ps = PrefixSpanRecommender()
+    ps = PrefixSpanRecommender(**(mining_kwargs or {}))
     ps.fit(mining_sessions if mining_sessions is not None else train_sessions,
            verbose=verbose)
     return {"popularity": pop, "markov": markov, "prefixspan": ps}

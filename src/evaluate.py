@@ -101,8 +101,9 @@ def main():
     ap.add_argument("--reports", default="reports")
     ap.add_argument("--mining-frac", type=float, default=1 / 64,
                     help="fraction of train sessions used to fit PrefixSpan")
-    ap.add_argument("--min-support", type=int, default=30)
-    ap.add_argument("--max-len", type=int, default=4)
+    ap.add_argument("--min-support", type=int, default=10)
+    ap.add_argument("--max-len", type=int, default=5)
+    ap.add_argument("--min-next-count", type=int, default=3)
     ap.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
     os.makedirs(args.reports, exist_ok=True)
@@ -122,7 +123,10 @@ def main():
     mining_seqs = [train_seqs[i] for i in mining_idx]
     print(f"fitting CPU models (PrefixSpan on {n_mine:,} sessions) ...")
 
-    models = build_all(train_seqs, mining_sessions=mining_seqs)
+    models = build_all(train_seqs, mining_sessions=mining_seqs,
+                       mining_kwargs={"min_support": args.min_support,
+                                      "max_len": args.max_len,
+                                      "min_count": args.min_next_count})
     rows, all_recs = [], {}
     for name, model in models.items():
         print(f"evaluating {name} ...")
