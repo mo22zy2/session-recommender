@@ -80,6 +80,8 @@ def evaluate_dl(path, ks=KS):
     out.update({f"NDCG@{k}": [] for k in ks})
     recommended_items = {k: set() for k in ks}
     for target, top in zip(targets, top20):
+        # the model scores against embedding.weight[1:], so index j == item j+1
+        top = [int(i) + 1 for i in top]
         for k in ks:
             hit, rr, ndcg = hit_metrics(top, target, k)
             out[f"HR@{k}"].append(hit)
