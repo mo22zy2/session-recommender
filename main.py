@@ -29,7 +29,9 @@ parser.add_argument('--patience', type=int, default=10, help='the number of epoc
 parser.add_argument('--validation', action='store_true', help='validation')
 parser.add_argument('--valid_portion', type=float, default=0.1, help='split the portion of training set as validation set')
 parser.add_argument('--export', default='', help='path to save the top-20 test predictions (pickle)')
-parser.add_argument('--checkpoint', default='', help='path to save the best model weights')
+parser.add_argument('--checkpoint', default='', help='path to save the resumable model checkpoint (overwritten every epoch)')
+parser.add_argument('--resume', default='', help='checkpoint to continue training from')
+parser.add_argument('--start-epoch', type=int, default=None, help='epoch offset used to restore the learning-rate schedule on resume')
 opt = parser.parse_args()
 print(opt)
 
@@ -53,12 +55,29 @@ def main():
 
     model = trans_to_cuda(SelfAttentionNetwork(opt, n_node))
 
+    if opt.resume:
+        ckpt = torch.load(opt.resume, map_location='cuda' if torch.cuda.is_available() else 'cpu')
+        if isinstance(ckpt, dict) and 'model' in ckpt:
+            model.load_state_dict(ckpt['model'])
+            if 'optimizer' in ckpt:
+                model.optimizer.load_state_dict(ckpt['optimizer'])
+            if opt.start_epoch is None and 'epoch' in ckpt:
+                opt.start_epoch = int(ckpt['epoch']) + 1
+            print('resumed from %s (last epoch %d)' % (opt.resume, opt.start_epoch - 1))
+        else:
+            model.load_state_dict(ckpt)
+            print('resumed weights from %s (no optimizer state)' % opt.resume)
+    first_epoch = opt.start_epoch or 0
+    for _ in range(first_epoch):  # keep the learning-rate schedule continuous
+        model.scheduler.step()
+    print('starting at epoch %d | lr %.2e' % (first_epoch, model.optimizer.param_groups[0]['lr']))
+
     start = time.time()
     best_result = [0, 0]
     best_epoch = [0, 0]
     best_state = None
     bad_counter = 0
-    for epoch in range(opt.epoch):
+    for epoch in range(first_epoch, first_epoch + opt.epoch):
         print('-------------------------------------------------------')
         print('epoch: ', epoch)
         hit, mrr = train_test(model, train_data, test_data)
@@ -74,15 +93,16 @@ def main():
             flag = 1
         print('Best Result:')
         print('\tRecall@20:\t%.4f\tMMR@20:\t%.4f\tEpoch:\t%d,\t%d'% (best_result[0], best_result[1], best_epoch[0], best_epoch[1]))
+        if opt.checkpoint:
+            torch.save({'model': model.state_dict(),
+                        'optimizer': model.optimizer.state_dict(),
+                        'epoch': epoch}, opt.checkpoint)
         bad_counter += 1 - flag
         if bad_counter >= opt.patience:
             break
     print('-------------------------------------------------------')
     if best_state is not None:
         model.load_state_dict(best_state)
-    if opt.checkpoint:
-        torch.save(model.state_dict(), opt.checkpoint)
-        print('saved model ->', opt.checkpoint)
     if opt.export:
         targets, tops = predict_top20(model, test_data)
         with open(opt.export, 'wb') as f:
