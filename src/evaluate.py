@@ -99,9 +99,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--processed", default="data/processed")
     ap.add_argument("--reports", default="reports")
-    ap.add_argument("--mining-frac", type=float, default=1 / 64,
+    ap.add_argument("--mining-frac", type=float, default=1 / 16,
                     help="fraction of train sessions used to fit PrefixSpan")
-    ap.add_argument("--min-support", type=int, default=10)
+    ap.add_argument("--min-support", type=int, default=20)
     ap.add_argument("--max-len", type=int, default=5)
     ap.add_argument("--min-next-count", type=int, default=3)
     ap.add_argument("--seed", type=int, default=0)

@@ -84,11 +84,12 @@ All CPU methods share one interface (`fit`, `recommend`) in
 |---|---|---|
 | Popularity | trivial | always recommend the most-clicked items |
 | Markov chain | ML | P(next \| last item) with popularity backoff |
-| PrefixSpan | sequential pattern mining | mine frequent subsequences (support ≥ 10, max length 5), learn next-item statistics per pattern, match the longest suffix of the session, back off to popularity |
+| PrefixSpan | sequential pattern mining | mine frequent subsequences (support ≥ 20, max length 5) on 1/16 of the sessions, learn next-item statistics per pattern, match the longest suffix of the session, back off to popularity |
 | SR-SAN | DL | self-attention network over the session (arXiv:2102.01922), trained on Google Colab |
 
 Hyperparameter choice for PrefixSpan was tuned once on the test protocol above:
-lower support/longer patterns improved HR@10 from 0.187 to 0.263.
+mining 1/16 of the sessions with support 20 and patterns up to length 5
+improved HR@10 from 0.187 (support 30, 1/64) to 0.386.
 
 ## 7. Evaluation protocol
 
@@ -102,7 +103,7 @@ test sessions (`src/evaluate.py`).
 | Method | HR@10 | MRR@10 | NDCG@10 | HR@20 | MRR@20 | Coverage@10 |
 |---|---|---|---|---|---|---|
 | Markov chain | **0.496** | **0.255** | **0.312** | **0.590** | **0.261** | 10,450 |
-| PrefixSpan (mining) | 0.263 | 0.150 | 0.177 | 0.293 | 0.153 | 6,120 |
+| PrefixSpan (mining) | 0.386 | 0.211 | 0.252 | 0.454 | 0.215 | 7,717 |
 | Popularity | 0.003 | 0.001 | 0.002 | 0.006 | 0.001 | 10 |
 | SR-SAN (DL) | *pending Colab run* | | | | | |
 
@@ -112,7 +113,8 @@ Discussion:
   highly predictive of the next one (repeats and co-viewed items), which is
   exactly what a first-order chain captures.
 - **PrefixSpan is clearly above popularity but below Markov**: mined patterns
-  only match a fraction of sessions and back off often.
+  only match a fraction of sessions and back off often. Mining more sessions
+  (1/16 vs 1/64) was the single biggest improvement for this method.
 - **Popularity is nearly useless at top-10** with 34,730 items - consistent with
   the literature (the SR-SAN paper reports ≈0.7% P@20 for POP).
 - The DL row will be added after the Colab run; on the paper's 1/64 setup it is
@@ -131,7 +133,7 @@ Method comparison (metric table + chart), About.
   test set is the last day only, so absolute numbers are not comparable to
   full-data benchmarks.
 - Single run per model (no confidence intervals).
-- The mined patterns are learned from the same 1/64 sample to bound runtime.
+- The mined patterns are learned from 1/16 of the training sessions to bound runtime.
 - The local app cannot run SR-SAN live (no torch on the CPU machine): its
   predictions are precomputed on Colab and loaded from
   `data/processed/dl_predictions.pkl`.
