@@ -11,6 +11,37 @@ output Top-10 next items. Compare Mining (Popularity / Rules / PrefixSpan) vs ML
 vs DL (GRU4Rec) vs Hybrid — all through **one evaluation harness**. Demo: Streamlit app (3 tabs)
 that only loads pre-trained artifacts.
 
+## 1b. Official Project Brief (authoritative course requirements)
+
+**Project 4 — Session-Based Next-Item Recommendation Application**
+
+- **Description:** Analyze the sequence of products/pages a user browses within a single session
+  and predict the next item of interest. Start with sequential pattern mining methods, then
+  compare them with a simple deep learning model.
+- **Outcome:** A list of the **top 10 recommended items per session**, with an **accuracy
+  comparison across methods**.
+- **Dataset:** YooChoose (chosen) or Diginetica. **Interface:** Streamlit (chosen) or Flask.
+- **Numbered requirements:**
+  1. Cleaning from nulls & duplicates — the dataset must **start dirty**, not already clean.
+  2. Preparation using feature engineering methods: scaling, encoding, etc.
+  3. Visuals for the exploration phase **and** after preparation.
+  4. Appropriate algorithm(s) per our idea — may combine **mining, ML, DL**.
+  5. Adding an interface is a plus (Streamlit app).
+
+### Requirement → Deliverable traceability (fill evidence after completion)
+
+| # | Requirement | How it is satisfied | Blocks | Evidence / artifact |
+|---|---|---|---|---|
+| 1 | Clean nulls & duplicates from raw dirty data | Raw read as-is; **before-stats** record nulls per column + exact-dup count; clean drops null keys, fills `category="Unknown"`, drops exact dups + consecutive repeats, drops length<2 sessions; every removal step logged | A | `stats_before.json`, `cleaning_steps` in `stats_after_clean.json`, `raw_missing_dups.png`, `raw_overview.png`, `cleaned_overview.png` |
+| 2 | Preparation: feature engineering (scaling, encoding) | Train-only item vocabulary encoding (`1..N`, 0=pad, `N+1`=UNK), category frequency encoding, `log1p` + `StandardScaler` on `Time_Diff`/`Item_Popularity`/`Session_Length`; prepared parquets keep encoded + scaled columns + `encoders.json` | B | `train/val/test.parquet` columns, `encoders.json`, `stats_after_prep.json` |
+| 3 | Visuals for exploration AND after preparation | **EDA:** `raw_overview.png` (session length, Top-20 items, long-tail, clicks/day), `raw_missing_dups.png`, category distribution. **After prep:** `cleaned_overview.png`, `time_diff_log1p.png`, `hour_weekday_heatmap.png`, `transition_top30.png`; all shown in app Tab 1 | A, B, G | `outputs/plots/*.png` |
+| 4 | Appropriate algorithms, combine mining + ML + DL | **Mining:** Popularity, Rules, PrefixSpan. **ML:** Session-KNN. **DL:** GRU4Rec. **Hybrid:** blend. All scored by one harness (`Recall@10`, `MRR@10`, ms/session + length breakdown) | C, D, E, F | `artifacts/metrics.json`, run logs, README results table, `report.md` |
+| 5 | Interface (plus) | Streamlit app, 3 tabs (Data / Recommend / Results), artifact-only loading | G | `app.py`, demo notes |
+| Outcome | Top-10 per session + accuracy comparison | Per-session Top-10 for every model + comparison table/chart; hybrid Top-10 in app Tab 2 | C–G | `metrics.json`, app Tab 2 & Tab 3 |
+
+> After Blocks A–H are complete, replace the "Evidence" column with concrete paths/numbers
+> and copy this matrix into `README.md` (§Verification) + `report.md` (§Requirement mapping).
+
 ## 2. Locked Decisions (do not revisit)
 
 | Decision | Choice |
@@ -142,17 +173,19 @@ Phase 0 (conda py311 + Colab setup) → A Clean → B Split+Features → C Eval 
 
 - [ ] `load_raw`: `header=None`, names `session_id,timestamp,item_id,category`,
       `session_id/item_id=int64`, `parse_dates=["timestamp"]`; sort by `(session_id, timestamp)`
-- [ ] **Before stats** → `artifacts/stats_before.json`: rows, sessions, items, date range, nulls
-      per column, exact-duplicate count, session-length describe, % length-1, item-freq stats,
-      `category_nunique` (expect ≈339)
-- [ ] Plots (saved PNG, dpi ≥150, app reads files):
+- [ ] **Before stats (Req. 1 evidence the raw data is dirty)** → `artifacts/stats_before.json`:
+      rows, sessions, items, date range, **nulls per column**, **exact-duplicate count**,
+      session-length describe, % length-1, item-freq stats, `category_nunique` (expect ≈339),
+      top category value counts
+- [ ] **EDA plots** (saved PNG, dpi ≥150, app reads files):
       `outputs/plots/raw_overview.png` (2×2: session-length hist log-y capped 30, Top-20 items,
-      popularity log-log, clicks/day) + `raw_missing_dups.png`
+      popularity log-log, clicks/day), `raw_missing_dups.png`, `raw_category_distribution.png`
 - [ ] Cleaning in SRS order: drop null `session_id/timestamp/item_id` → fill null category
       `"Unknown"` → drop exact duplicates `(session_id,timestamp,item_id)` → sort →
       drop **consecutive** repeats only (same session+item as previous row) →
       drop sessions with length < 2. **No item-frequency filter here.**
-- [ ] Log counts removed per step (ballpark: 12.2% consecutive repeats)
+- [ ] Log counts removed per step into `cleaning_steps` inside `stats_after_clean.json`
+      (ballpark: 12.2% consecutive repeats) — the audit trail for Req. 1
 - [ ] **1/64 slice**: per-session last timestamp, sort desc, keep `ceil(n/64)` (~105k sessions);
       log cutoff + counts in stats
 - [ ] Save `data/processed/cleaned.parquet` (no index)
@@ -172,15 +205,20 @@ Phase 0 (conda py311 + Colab setup) → A Clean → B Split+Features → C Eval 
       < 5,000 sessions.** Save `data/processed/{train,val,test}.parquet`
 - [ ] **Train-only vocabulary**: items with ≥5 train clicks → ids `1..N` (frequency desc);
       all other train items + all unseen val/test items → UNK `N+1`
-- [ ] Features for EDA/report (not model inputs): `Time_Diff` (first=0), `Hour_of_Day`,
-      `Day_of_Week`, `Session_Length`, `Item_Popularity` (train counts), Category frequency
-      encoding; `log1p`+`StandardScaler` (fit train only) for Time_Diff/Popularity/Session_Length
+- [ ] **Preparation / feature engineering (Req. 2 — the prepared deliverable):**
+      `Time_Diff` (first=0), `Hour_of_Day`, `Day_of_Week`, `Session_Length`, `Item_Popularity`
+      (train counts), Category **frequency encoding**; `log1p` + `StandardScaler`
+      (**fit train only**) on Time_Diff/Popularity/Session_Length; add `item_idx` encoded column
+      to prepared parquets (prepared table = encoded + scaled features, logged in
+      `stats_after_prep.json`: column list, scaler means/stds, encode map size).
+      *Models consume item sequences + train popularity; the scaled feature columns are the
+      requirement-2 preparation deliverable and EDA/report evidence, not GRU/SKNN inputs.*
+- [ ] **After-preparation plots (Req. 3):** `time_diff_log1p.png` (raw vs log1p histogram),
+      `hour_weekday_heatmap.png` (train clicks), optional `transition_top30.png`
 - [ ] Artifacts: `encoders.json` (maps, unk_idx, vocab_size, scaler params, config),
       `popularity.npy`, `sessions_{train,val,test}.pkl` (encoded lists, UNK kept),
       `stats_after_prep.json` (per-split rows/sessions/items, UNK rate, `target_unk_rate`,
-      date ranges)
-- [ ] Plots: `time_diff_log1p.png`, `hour_weekday_heatmap.png`, optional
-      `transition_top30.png`, optional category distribution
+      date ranges, prepared feature column list)
 - **Gate:** split counts sane (test ≥5k); no window overlap; ids ∈ [0, N+1]; decode round-trip OK.
 
 ---
@@ -280,6 +318,11 @@ outputs downloaded to local `artifacts/`.*
 - [ ] `report.md`: problem → pipeline → before/after plots → results → per-model analysis by
       length bucket → limitations (24h-window reason, train-only vocab, UNK exclusion,
       unused features, actual Colab GPU, PrefixSpan sample)
+- [ ] **Final requirement specification (only after everything is done):** fill the "Evidence"
+      column of §1b with real paths + numbers from the completed run; copy the completed
+      matrix into `README.md` (§Verification) + `report.md` (§Requirement mapping). For each
+      of the 5 official requirements + outcome, state where it is proven (file/plot/artifact/
+      metric/app tab).
 - [x] Housekeeping (done at scaffold time): `main.ipynb` → `notebooks/`, `mock.ipynb` deleted,
       `PLAN.md` is the single source of truth, `AGENTS.md` points here, `.gitignore` updated
 - [ ] Final `.gitignore` / artifact check before the demo
@@ -287,13 +330,25 @@ outputs downloaded to local `artifacts/`.*
       3-item demo
 
 ### ✅ Final Acceptance Checklist
-- [ ] Cleaning from raw: nulls + duplicates, before/after stats & plots
-- [ ] Train-only scaling/encoding; 24h-window split, no overlap
-- [ ] Visuals before AND after prep in `outputs/plots/`
-- [ ] Mining + ML + DL + Hybrid comparable via one harness
-- [ ] Recall@10 / MRR@10 / ms-session table from `metrics.json`
-- [ ] Streamlit 3 tabs, artifact-only
+
+**Official project requirements (must all be ticked at delivery):**
+- [ ] **Req 1 — Cleaning:** raw data starts dirty; nulls + exact duplicates + consecutive repeats
+      removed; dirty-data proof in `stats_before.json`, steps logged, `cleaned.parquet` passes asserts
+- [ ] **Req 2 — Preparation:** encoding (item vocab + category frequency) + scaling (`log1p` +
+      StandardScaler) fit on train only; prepared columns + `encoders.json` present
+- [ ] **Req 3 — Visuals:** EDA plots (raw) AND after-preparation plots saved in
+      `outputs/plots/` and shown in app Tab 1
+- [ ] **Req 4 — Algorithms:** mining (Popularity/Rules/PrefixSpan) + ML (Session-KNN) +
+      DL (GRU4Rec) (+ hybrid) all compared through one evaluation harness
+- [ ] **Req 5 — Interface:** Streamlit 3-tab app, artifact-only loading, Top-10 per session
+- [ ] **Outcome:** top-10 list per session + accuracy comparison table (`metrics.json`)
+      rendered in README/report/app
+- [ ] **§1b requirement matrix filled with actual evidence** in README + report
+
+**Quality gates (how we keep the results valid):**
+- [ ] 24h-window split, no overlap; test evaluated exactly once after α frozen on val
 - [ ] Seeds fixed at 42; all training ran on Colab; artifacts reproducible
+- [ ] Clean-room rehearsal (conda py311 → `streamlit run app.py` → 3-item demo) passed
 
 ## 8. Risks & Drop Order
 

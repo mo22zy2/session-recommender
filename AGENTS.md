@@ -24,6 +24,20 @@ Persistent instructions for any agent/session working in this repo.
   remount and resume from the Drive checkpoint.
 - The Streamlit app (`app.py`) only *loads* artifacts — it never trains, fits, or mines.
 
+## Official project brief — Project 4 (see `PLAN.md` §1b for traceability)
+
+"Session-Based Next-Item Recommendation Application": sequential pattern mining + simple DL
+comparison, top-10 recommended items per session, accuracy comparison across methods,
+YooChoose/Diginetica dataset, Streamlit/Flask interface. Five numbered requirements:
+1. **Cleaning** from nulls & duplicates (data must start dirty)
+2. **Preparation** via feature engineering (scaling, encoding, etc.)
+3. **Visuals** for the exploration phase and after preparation
+4. **Appropriate algorithms** — mining, ML, and/or DL combined
+5. **Interface** (a plus) — Streamlit
+
+After the project is done: fill the §1b requirement→evidence matrix with real paths/numbers
+in README + report (verify every requirement is demonstrated).
+
 ## Locked scope reminders (see `PLAN.md` for details)
 
 - Dataset: YooChoose clicks, most recent **1/64** of sessions; buys file only for one optional plot.
