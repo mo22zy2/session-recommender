@@ -1,0 +1,12 @@
+{
+  "seed": 42,
+  "catalog": "encoded train IDs 1..16495",
+  "excluded": "prefix items, padding and unknown IDs",
+  "unknown_or_seen_targets": "counted as misses",
+  "tie_break": "ascending encoded ID",
+  "validation_prefixes": 2000,
+  "test_prefixes": 1405,
+  "validation_sha256": "95bc356467d3e315b6bb8a9330f805b0d3eb7a62c70998a9c424f524d8f5e2b7",
+  "test_sha256": "cb07a37da6b7b5dc8263ea94add6e1cf2a1400bf335e323c3ac6c0e9e4ec48e1",
+  "unavailable_models": []
+}

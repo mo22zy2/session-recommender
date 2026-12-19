@@ -1,96 +1,97 @@
+"""Evaluate every available model on the same sampled prefixes and catalog."""
+import hashlib
 import json
-import os
 from pathlib import Path
-import joblib
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import torch
-from evaluate import evaluate, top10
-from models_mining import score_popularity, score_rules, score_prefixspan
-from model_sknn import score_sknn
-from model_srsan import load_srsan, score_srsan
+
+from evaluate import evaluate, make_prefixes, rank_scores
+from hybrid import choose_alpha
+from recommendation import MODELS, load_bundle, score_model
+
+ROOT = Path(__file__).resolve().parents[1]
+VAL_LIMIT = 2000
 
 
-class GRU4Rec(torch.nn.Module):
-    def __init__(self, n_items):
-        super().__init__()
-        self.embedding = torch.nn.Embedding(n_items + 2, 128, padding_idx=0)
-        self.gru = torch.nn.GRU(128, 128, batch_first=True)
-        self.linear = torch.nn.Linear(128, n_items + 2)
+def load_rows(split, limit=20000):
+    sessions = [list(x) for x in pd.read_parquet(
+        ROOT / f"data/for_colab/{split}.parquet")["items"]]
+    path = ROOT / f"data/for_colab/{split}_trans4.parquet"
+    features = None
+    if path.exists():
+        frame = pd.read_parquet(path)
+        if [list(x) for x in frame["item_id"]] != sessions:
+            raise ValueError(f"{split}: Transformers4Rec features are not aligned")
+        features = frame.drop(columns="item_id").to_dict("records")
+    return make_prefixes(sessions, limit, 42, features)
 
-    def forward(self, x):
-        hidden, _ = self.gru(self.embedding(x))
-        return self.linear(hidden[:, -1])
 
-
-def load_gru(n_items):
-    model = GRU4Rec(n_items); path = "artifacts/gru4rec.pt"
-    path = Path(__file__).resolve().parents[1] / path
-    if not os.path.exists(path): return None
-    state = torch.load(path, map_location="cpu", weights_only=True)
-    model.load_state_dict(state.get("model_state", state))
-    model.eval()
-    return model
+def fingerprint(rows):
+    digest = hashlib.sha256()
+    for prefix, target in rows:
+        digest.update(json.dumps([[int(i) for i in prefix], int(target)], separators=(",", ":")).encode())
+        digest.update(b"\n")
+    return digest.hexdigest()
 
 
 def main():
     torch.set_num_threads(1)
-    root = Path(__file__).resolve().parents[1]
-    val = [list(x) for x in pd.read_parquet(root / "data/for_colab/val.parquet")["items"]]
-    test = [list(x) for x in pd.read_parquet(root / "data/for_colab/test.parquet")["items"]]
-    mining = joblib.load(root / "artifacts/mining_models.joblib")
-    sknn = joblib.load(root / "artifacts/sknn.joblib")
-    n_items = json.load(open(root / "artifacts/n_items.json"))["n_items"]
-    gru = load_gru(n_items)
-    srsan = load_srsan()
-    scores = {"Popularity": lambda p: score_popularity(mining["popularity"], p), "Rules": lambda p: score_rules(mining["rules"], mining["popularity"], p), "PrefixSpan": lambda p: score_prefixspan(mining["patterns"], mining["popularity"], p), "SKNN": lambda p: score_sknn(sknn, p)}
-    if gru is None:
-        raise FileNotFoundError("Download artifacts/gru4rec.pt from Colab before evaluation")
-    from hybrid import gru_scores, weighted_blend, blend
-    scores["GRU4Rec"] = lambda p: gru_scores(gru, p, n_items)
-    if srsan is not None: scores["SR-SAN"] = lambda p: score_srsan(srsan, p, n_items)
-    alpha = 0.5
-    if gru is not None:
-        from hybrid import choose_alpha
-        alpha = choose_alpha({"gru": scores["GRU4Rec"], "sknn": scores["SKNN"]}, val)
-    (root / "artifacts/hybrid_alpha.json").write_text(json.dumps({"alpha": alpha}))
-    def hybrid_score(prefix):
-        if len(prefix) <= 2:
-            return blend(scores["Rules"](prefix), scores["PrefixSpan"](prefix), scores["SKNN"](prefix))
-        return weighted_blend(scores["GRU4Rec"](prefix), scores["SKNN"](prefix), alpha)
-    def _predict(name): return lambda p: top10(scores[name], p)
+    bundle = load_bundle()
+    n = bundle["n"]
+    val = load_rows("val", VAL_LIMIT)
+    test = load_rows("test")
+    if bundle["gru"] is not None:
+        print(f"Selecting hybrid on {len(val)} validation prefixes", flush=True)
+        alpha, validation = choose_alpha(
+            lambda p: score_model(bundle, "GRU4Rec", p),
+            lambda p: score_model(bundle, "Session-KNN", p), val, n)
+    else:
+        alpha, validation = 0.0, {}
+    bundle["alpha"] = alpha
+    folder = ROOT / "artifacts"
+    settings = {
+        "policy": "global-gru-knn-v1", "alpha": alpha, "validation_recall": validation,
+        "validation_prefixes": len(val),
+    }
     results = {}
-    for name in scores:
-        print(f"Evaluating {name}", flush=True)
-        results[name] = evaluate(_predict(name), test)
-    print("Evaluating Hybrid", flush=True)
-    results["Hybrid"] = evaluate(lambda p: top10(hybrid_score, p), test)
-    os.makedirs(root / "artifacts", exist_ok=True)
-    json.dump(results, open(root / "artifacts/metrics.json", "w"), indent=2)
-    os.makedirs(root / "assets", exist_ok=True)
+    unavailable = []
+    for name in MODELS:
+        if (name == "GRU4Rec" and bundle["gru"] is None or
+            name == "SR-SAN" and bundle["san"] is None or
+            name == "Transformers4Rec" and bundle["trans4"] is None):
+            unavailable.append(name)
+            continue
+        print(f"Evaluating {name} on {len(test)} shared test prefixes", flush=True)
+        def predict(prefix):
+            return rank_scores(score_model(bundle, name, prefix), prefix, n)
+        results[name] = evaluate(predict, rows=test)
+    protocol = {
+        "seed": 42, "catalog": f"encoded train IDs 1..{n}",
+        "excluded": "prefix items, padding and unknown IDs",
+        "unknown_or_seen_targets": "counted as misses",
+        "tie_break": "ascending encoded ID", "validation_prefixes": len(val),
+        "test_prefixes": len(test), "validation_sha256": fingerprint(val),
+        "test_sha256": fingerprint(test), "unavailable_models": unavailable,
+    }
+    (folder / "hybrid_alpha.json").write_text(json.dumps(settings, indent=2))
+    (folder / "evaluation_protocol.json").write_text(json.dumps(protocol, indent=2))
+    (folder / "metrics.json").write_text(json.dumps(results, indent=2))
     names = list(results)
-    plt.figure(figsize=(10, 5))
     x = np.arange(len(names))
-    plt.bar(x - .15, [results[n]["Recall@10"] for n in names], .3, label="Recall@10")
-    plt.bar(x + .15, [results[n]["MRR@10"] for n in names], .3, label="MRR@10")
-    plt.xticks(x, names, rotation=30)
+    plt.figure(figsize=(11, 5))
+    plt.bar(x - .18, [results[n]["Recall@10"] for n in names], .36, label="Recall@10")
+    plt.bar(x + .18, [results[n]["MRR@10"] for n in names], .36, label="MRR@10")
+    plt.xticks(x, names, rotation=25, ha="right")
     plt.legend()
     plt.tight_layout()
-    plt.savefig(root / "assets/metrics_comparison.png")
+    (ROOT / "assets").mkdir(exist_ok=True)
+    plt.savefig(ROOT / "assets/metrics_comparison.png")
     plt.close()
-    print("Produced artifacts/metrics.json and assets/metrics_comparison.png")
+    print("Produced metrics, evaluation protocol, hybrid weights and comparison plot")
 
 
-def _blend(parts, weights=None):
-    out = {}; normalized = []
-    for part in parts:
-        if not part: continue
-        values = np.array(list(part.values()), dtype=float); lo, hi = values.min(), values.max(); normalized.append({k: (v-lo)/(hi-lo) if hi > lo else 0.0 for k, v in part.items()})
-    if weights is None: weights = [1 / len(normalized)] * len(normalized)
-    for part, weight in zip(normalized, weights):
-        for k, v in part.items(): out[k] = out.get(k, 0) + v * weight
-    return out
-
-
-if __name__ == "__main__": main()
+if __name__ == "__main__":
+    main()

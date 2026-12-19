@@ -12,19 +12,36 @@ def load_sessions(path):
     return [g.sort_values("Timestamp")["ItemID"].tolist() for _, g in df.groupby("SessionID")]
 
 
-def make_prefixes(sessions, max_samples=20000, seed=42):
+class Prefix(list):
+    """An item prefix with optional observed click features."""
+
+    def __init__(self, items, features=None):
+        super().__init__(items)
+        self.features = features
+
+
+def make_prefixes(sessions, max_samples=20000, seed=42, feature_sessions=None):
+    sizes = np.array([max(0, len(s) - 1) for s in sessions], dtype=np.int64)
+    ends = sizes.cumsum()
+    total = int(ends[-1]) if len(ends) else 0
+    positions = range(total)
+    if total > max_samples:
+        positions = np.random.default_rng(seed).choice(total, max_samples, replace=False)
     rows = []
-    for session in sessions:
-        for end in range(1, len(session)):
-            rows.append((session[:end], session[end]))
-    if len(rows) > max_samples:
-        rng = np.random.default_rng(seed)
-        rows = [rows[i] for i in rng.choice(len(rows), max_samples, replace=False)]
+    for position in positions:
+        index = int(np.searchsorted(ends, position, side="right"))
+        end = int(position - (ends[index - 1] if index else 0) + 1)
+        session = sessions[index]
+        features = None
+        if feature_sessions is not None:
+            features = {key: values[:end] for key, values in feature_sessions[index].items()}
+        rows.append((Prefix(session[:end], features), session[end]))
     return rows
 
 
-def evaluate(predict_fn, sessions):
-    rows = make_prefixes(sessions)
+def evaluate(predict_fn, sessions=None, *, rows=None):
+    if rows is None:
+        rows = make_prefixes(sessions)
     hits = 0
     reciprocal = 0.0
     elapsed = 0.0
@@ -72,8 +89,36 @@ def evaluate(predict_fn, sessions):
     return result
 
 
-def top10(score_fn, prefix):
+def catalog_scores(scores, n_items):
+    """Return scores for IDs 1..N. Missing sparse scores have value zero."""
+    if isinstance(scores, np.ndarray):
+        return scores
+    values = np.zeros(n_items, dtype=np.float32)
+    for item, score in scores.items():
+        if 1 <= item <= n_items:
+            values[item - 1] = score
+    return values
+
+
+def rank_scores(scores, prefix, n_items, k=10):
+    values = catalog_scores(scores, n_items).copy()
+    for item in set(prefix):
+        if 1 <= item <= n_items:
+            values[item - 1] = -np.inf
+    # Include all ties at the cutoff, then break ties by ascending item ID.
+    count = min(k, int(np.isfinite(values).sum()))
+    if not count:
+        return []
+    cutoff = np.partition(values, len(values) - count)[len(values) - count]
+    candidates = np.flatnonzero(values >= cutoff)
+    order = np.lexsort((candidates, -values[candidates]))[:count]
+    return (candidates[order] + 1).tolist()
+
+
+def top10(score_fn, prefix, n_items=None):
     scores = score_fn(prefix)
+    if n_items is not None:
+        return rank_scores(scores, prefix, n_items)
     seen = set(prefix)
     return [item for item, _ in sorted(scores.items(), key=lambda x: (-x[1], x[0])) if item not in seen][:10]
 

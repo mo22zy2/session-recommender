@@ -8,7 +8,7 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from dashboard import MODELS, catalog, comparison_figure, eda_figures, exploration, metrics, recommend
+from dashboard import MODELS, catalog, comparison_figure, eda_figures, exploration, metrics, recommend, explanation
 from product_art import product_art
 
 st.set_page_config(page_title="Session Recommender", layout="wide")
@@ -25,13 +25,14 @@ summary = exploration()
 results = metrics()
 
 
-def cards(items, labels):
+def cards(items, labels, model, prefix):
     for start in range(0, len(items), 4):
         for column, item in zip(st.columns(4), items[start:start + 4]):
             with column.container(border=True):
                 name, image = product_art(labels[item])
                 st.image(image, width="stretch")
                 st.caption(name)
+                st.caption(explanation(model, prefix, item))
 
 
 if page == "Overview":
@@ -43,7 +44,7 @@ if page == "Overview":
         st.info("Run the preparation notebook to create EDA summaries.")
     st.subheader("Pipeline status")
     for name in ["eda_summary.json", "mining_models.joblib", "sknn.joblib",
-                 "gru4rec.pt", "srsan.pt", "metrics.json"]:
+                 "gru4rec.pt", "srsan.pt", "trans4rec.pt", "evaluation_protocol.json", "metrics.json"]:
         st.write(("Available · " if (ROOT / "artifacts" / name).exists() else "Missing · ") + name)
 elif page == "Data exploration":
     st.subheader("Explore the dataset")
@@ -81,7 +82,7 @@ elif page == "Recommendations":
                     if predictions[model] is None:
                         st.info("Model checkpoint unavailable.")
                     else:
-                        cards(predictions[model], labels)
+                        cards(predictions[model], labels, model, selected)
         else:
             st.info("Select at least two items to compare recommendations.")
 else:

@@ -7,15 +7,9 @@ from pathlib import Path
 import joblib
 import plotly.graph_objects as go
 
-from evaluate import top10
-from hybrid import blend, gru_scores, weighted_blend
-from model_sknn import score_sknn
-from model_srsan import load_srsan, score_srsan
-from models_mining import score_popularity, score_rules, score_prefixspan
-from run_all_eval import load_gru
+from recommendation import MODELS, explain, load_bundle, predictions
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS = ["Popularity", "Rules", "PrefixSpan", "Session-KNN", "GRU4Rec", "SR-SAN", "Hybrid"]
 
 
 def read_json(name):
@@ -29,20 +23,14 @@ def load_models():
     required = ["mining_models.joblib", "sknn.joblib", "n_items.json", "encoders.joblib"]
     if not all((folder / name).exists() for name in required):
         return None
-    mining = joblib.load(folder / required[0])
-    sknn = joblib.load(folder / required[1])
-    n = read_json("n_items.json")["n_items"]
-    gru = load_gru(n)
-    san = load_srsan()
-    alpha = read_json("hybrid_alpha.json").get("alpha", 0.5)
-    return mining, sknn, n, gru, san, alpha
+    return load_bundle()
 
 
 def catalog():
     models = load_models()
     if not models:
         return {}
-    mining, _, n, *_ = models
+    mining, n = models["mining"], models["n"]
     ordered = [int(i) for i, _ in mining["popularity"].most_common()]
     known = set(ordered)
     ordered += [i for i in range(1, n + 1) if i not in known]
@@ -53,28 +41,15 @@ def recommend(prefix):
     models = load_models()
     if not models or not prefix:
         return {}
-    mining, sknn, n, gru, san, alpha = models
+    n = models["n"]
     if any(not isinstance(i, int) or not 1 <= i <= n for i in prefix):
         raise ValueError("Select valid catalog items.")
-    pop = mining["popularity"]
-    scores = {
-        "Popularity": score_popularity(pop, prefix),
-        "Rules": score_rules(mining["rules"], pop, prefix),
-        "PrefixSpan": score_prefixspan(mining["patterns"], pop, prefix),
-        "Session-KNN": score_sknn(sknn, prefix),
-    }
-    scores["GRU4Rec"] = gru_scores(gru, prefix, n) if gru is not None else None
-    scores["SR-SAN"] = score_srsan(san, prefix, n) if san is not None else None
-    if len(prefix) <= 2:
-        scores["Hybrid"] = blend(scores["Rules"], scores["PrefixSpan"], scores["Session-KNN"])
-    elif scores["GRU4Rec"] is not None:
-        scores["Hybrid"] = weighted_blend(scores["GRU4Rec"], scores["Session-KNN"], alpha)
-    else:
-        scores["Hybrid"] = None
-    return {
-        name: top10(lambda _, values=values: values, prefix) if values is not None else None
-        for name, values in scores.items()
-    }
+    return predictions(models, prefix)
+
+
+def explanation(name, prefix, item):
+    models = load_models()
+    return explain(models, name, prefix, item) if models else ""
 
 
 def metrics():

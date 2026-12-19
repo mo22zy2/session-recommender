@@ -39,7 +39,7 @@ def score_srsan(model, prefix, n_items):
     if model is None or not prefix: return {}
     values = torch.tensor([prefix[-30:]], dtype=torch.long)
     with torch.no_grad(): logits = model(values)[0]
-    return {item: float(logits[item]) for item in range(1, n_items + 1)}
+    return logits[1:n_items + 1].cpu().numpy()
 
 
 if __name__ == "__main__":

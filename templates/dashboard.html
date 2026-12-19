@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ page }} · Session Recommendation Lab</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body>
+  <header><strong>Session Recommendation Lab</strong></header>
+  <nav>
+    <a href="{{ url_for('overview') }}">Overview</a>
+    <a href="{{ url_for('exploration_page') }}">Data exploration</a>
+    <a href="{{ url_for('recommendations') }}">Recommendations</a>
+    <a href="{{ url_for('comparison') }}">Model comparison</a>
+  </nav>
+  <main>
+    <h1>{{ page }}</h1>
+    {% if page == 'Overview' %}
+      {% if summary %}
+      <section class="grid">
+        {% for key in ['rows','sessions','items'] %}
+        <article><small>{{ key.title() }}</small><h2>{{ "{:,}".format(summary.clean[key]) }}</h2></article>
+        {% endfor %}
+      </section>
+      <p>Clean retained sample of YooChoose clicks.</p>
+      {% else %}<p>Run the preparation notebook to create summaries.</p>{% endif %}
+      <h2>Pipeline status</h2>
+      <section class="grid">
+      {% for name, ready in status.items() %}
+        <article><strong>{{ name }}</strong><p>{{ 'Available' if ready else 'Missing' }}</p></article>
+      {% endfor %}
+      </section>
+    {% elif page == 'Data exploration' %}
+      {% if figures %}
+      <p>Full raw data and the cleaned 1/64 session sample are shown separately.</p>
+      <script src="{{ url_for('plotly_js') }}"></script>
+      {% for key, figure in figures.items() %}
+      <article><div id="plot-{{ key }}"></div>
+        <script>Plotly.newPlot("plot-{{ key }}", {{ figure.data|tojson }}, {{ figure.layout|tojson }}, {responsive:true});</script>
+      </article>
+      {% endfor %}
+      {% for image in images %}
+      <article><img src="{{ url_for('assets', name=image) }}" alt="{{ image }}"></article>
+      {% endfor %}
+      {% else %}<p>Run the preparation notebook first.</p>{% endif %}
+    {% elif page == 'Recommendations' %}
+      <p>Choose items in browsing order. Artwork is illustrative.</p>
+      {% if labels %}
+      <form method="post">
+        {% for slot in range(5) %}
+        <label>Click {{ slot + 1 }}
+          <select name="item"><option value="">Select item</option>
+          {% for item, rank in (labels.items()|list)[:500] %}
+          <option value="{{ item }}" {% if slot < selected|length and selected[slot] == item %}selected{% endif %}>{{ product_art(rank)[0] }}</option>
+          {% endfor %}</select>
+        </label>
+        {% endfor %}
+        <button>Compare recommendations</button>
+      </form>
+      {% else %}<p>Run the local model scripts first.</p>{% endif %}
+      {% if error %}<p>{{ error }}</p>{% endif %}
+      {% if predictions %}
+        {% for model in models %}
+        <h2>{{ model }}</h2>
+        {% if predictions[model] is none %}<p>Checkpoint unavailable.</p>
+        {% else %}
+        <section class="grid">
+        {% for item in predictions[model] %}
+          <article><img src="{{ url_for('art', number=labels[item]) }}" alt="Product illustration">
+          <small>{{ product_art(labels[item])[0] }}</small>
+          <p>{{ explanation(model, selected, item) }}</p></article>
+        {% endfor %}
+        </section>
+        {% endif %}
+        {% endfor %}
+      {% endif %}
+    {% elif page == 'Model comparison' %}
+      {% if metrics %}
+      <script src="{{ url_for('plotly_js') }}"></script>
+      <article><div id="comparison"></div>
+      <script>Plotly.newPlot("comparison", {{ figure.data|tojson }}, {{ figure.layout|tojson }}, {responsive:true});</script></article>
+      <section class="grid">
+      {% for model, values in metrics.items() %}
+        <article><h2>{{ model }}</h2>
+          {% for key, value in values.items() %}
+            {% if value is mapping %}
+              <details><summary>{{ key }}</summary>{{ value }}</details>
+            {% else %}<p>{{ key }} <strong>{{ "%.4f"|format(value) }}</strong></p>{% endif %}
+          {% endfor %}
+        </article>
+      {% endfor %}
+      </section>
+      {% else %}<p>Run the evaluation script first.</p>{% endif %}
+    {% endif %}
+  </main>
+</body>
+</html>
