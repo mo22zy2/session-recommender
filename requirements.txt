@@ -8,4 +8,5 @@ pyarrow>=14.0
 prefixspan>=0.5
 torch>=2.2
 streamlit>=1.30
+wandb>=0.17
 jupyterlab>=4.0
