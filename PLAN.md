@@ -3,6 +3,12 @@
 > Consolidated from `project_srs.md` + `TODO.md` + `AGENTS.md` + review fixes.
 > **This file is the single source of truth.** Where anything conflicts, this wins.
 > Requirements source: `project_srs.md` (locked decisions). `README.md` roadmap yields to this plan.
+>
+> **Implementation style (user decision 2026-12-19):** code lives in **notebooks (`.ipynb`)**,
+> not `.py` modules, and stays as simple as possible (no overengineering). Where the blocks
+> below say `src/xxx.py`, read `notebooks/0x_xxx.ipynb` (clean + features local) or a cell of
+> `notebooks/colab_training.ipynb` (models/training). The only necessary `.py` file is
+> `app.py` (Streamlit requires a Python entrypoint).
 
 ## 1. Goal
 
@@ -110,32 +116,24 @@ that only loads pre-trained artifacts.
 
 ```
 session-recommender/
-├── app.py                     # Block G
+├── app.py                     # Block G (the only .py file - Streamlit entrypoint)
 ├── PLAN.md                    # this file — single source of truth
 ├── AGENTS.md                  # memory pointer (keep; points here)
 ├── notebooks/
-│   ├── colab_training.ipynb   # ALL training runs (Blocks D–F)
-│   └── main.ipynb             # EDA record (already moved from root)
+│   ├── 01_clean.ipynb         # Block A (local)
+│   ├── 02_features.ipynb      # Block B (local)
+│   ├── colab_training.ipynb   # ALL training runs (Blocks C–F models)
+│   └── main.ipynb             # original EDA record
 ├── data/raw/                  # .dat files (git-ignored)
 ├── data/processed/            # parquets + session pickles (git-ignored)
-├── src/
-│   ├── __init__.py
-│   ├── clean.py               # Block A
-│   ├── features.py            # Block B
-│   ├── evaluate.py            # Block C
-│   └── models/
-│       ├── __init__.py
-│       ├── popularity.py  rules.py  prefixspan_model.py  sknn.py
-│       ├── gru4rec.py         # Block E
-│       └── hybrid.py          # Block F
 ├── artifacts/                 # metrics.json, stats JSONs, encoders.json, popularity.npy,
 │   │                          # sessions_*.pkl, rules.json, prefixspan_patterns.json,
 │   │                          # sknn_similarity.npz, gru4rec.pt
 └── outputs/plots/             # every plot saved as PNG
 ```
 
-**Conventions (all blocks):** seed 42 everywhere; each script runnable standalone
-(`python -m src.clean`, …); encoded ids `0`=padding, `1..N`=train items, `N+1`=UNK; every model
+**Conventions (all blocks):** seed 42 everywhere; each notebook runs top-to-bottom from the
+repo root and prints its key stats; encoded ids `0`=padding, `1..N`=train items, `N+1`=UNK; every model
 exposes `score_all(session) -> np.ndarray` (length N+2, higher = better) + `predict(session, 10)`;
 artifacts saved as plain data (dicts/JSON/npz/`state_dict`), never pickled custom objects
 (Colab↔local version safety); `.gitignore`: ignore `data/`, `artifacts/*.pt|*.pkl|*.npz`,

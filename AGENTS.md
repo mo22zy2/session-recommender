@@ -40,6 +40,10 @@ in README + report (verify every requirement is demonstrated).
 
 ## Locked scope reminders (see `PLAN.md` for details)
 
+- **Implementation style (user decision 2026-12-19):** use notebooks (`.ipynb`), not `.py`
+  modules; keep it simple, no overengineering. The only necessary `.py` is `app.py`
+  (Streamlit entrypoint). Pipeline stages: `notebooks/01_clean.ipynb`, `02_features.ipynb`;
+  all models/training go in `notebooks/colab_training.ipynb`.
 - Dataset: YooChoose clicks, most recent **1/64** of sessions; buys file only for one optional plot.
 - Split: **24h windows anchored at the last session-end** (test = last 24h, val = previous 24h,
   train = rest). Fit every encoder/scaler/statistic on **train only** — leakage invalidates results.
