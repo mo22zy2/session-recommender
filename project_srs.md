@@ -1,11 +1,12 @@
-# Session-Based Next-Item Recommendation: 24-Hour Plan (YooChoose)
+# Session-Based Next-Item Recommendation Application: 24-Hour Plan (YooChoose)
 
 ## 0. Locked Decisions (do not revisit)
 
 | Decision | Choice | Why |
 |---|---|---|
 | Dataset | YooChoose clicks (+ buys for one extra plot) | Already chosen |
-| Data size | Most recent **1/64** of sessions | Everything trains in minutes |
+| Cleaning | Raw YooChoose clicks are cleaned in `src/clean.py` | The submitted pipeline must demonstrate null and duplicate handling |
+| Data size | Most recent **1/64** of sessions after cleaning | Everything trains in minutes |
 | Split | **Time-based**: last day = test, day before = val, rest = train | Random split leaks future into train |
 | Mining tier | Popularity + transition rules (confidence/lift) + PrefixSpan (len <= 3, high min_support) | Required by the brief |
 | ML tier | **Session-KNN** (item co-occurrence, cosine) | Brief asks for mining + ML + DL; strong and fast |

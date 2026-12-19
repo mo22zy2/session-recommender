@@ -7,6 +7,20 @@ data/
 artifacts/*.pt
 artifacts/*.pkl
 artifacts/*.npz
+*.pt
+*.pkl
+*.joblib
+*.parquet
+notebooks/artifacts/
+
+# Local editor and environment files
+.vscode/
+.env
+.env.*
+.conda/
+.aws/
+.codex/
+.agents/
 
 # Python
 __pycache__/
