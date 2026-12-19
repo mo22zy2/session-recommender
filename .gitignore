@@ -3,6 +3,11 @@ data/
 *.zip
 *.dat
 
+# Trained model binaries (large; regenerate with the pipeline)
+artifacts/*.pt
+artifacts/*.pkl
+artifacts/*.npz
+
 # Python
 __pycache__/
 *.py[cod]
