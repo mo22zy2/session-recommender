@@ -5,23 +5,22 @@ Persistent instructions for any agent/session working in this repo.
 - **Single source of truth: `PLAN.md`** — read it before doing anything.
 - Requirements source: `project_srs.md` (locked decisions; `PLAN.md` applies them with review fixes).
 
-## 🧠 Memory: training happens on Google Colab — every training step
+## 🧠 Memory: training environment
 
-*Recorded by the user on 2026-12-19. Do not override; do not train locally.*
+*Recorded by the user on 2026-12-19; updated the same day.*
 
-- **All training steps run on Google Colab (GPU runtime)** in `notebooks/colab_training.ipynb`:
-  - Block D — fitting Popularity / Rules / PrefixSpan / Session-KNN + val evaluations
-  - Block E — GRU4Rec training, **including the 200-example smoke-test epoch**
-  - Block F — hybrid alpha grid-search (val only) + final test evaluation runs
-- **Never train on the local machine** (its RTX 3050 is not to be used for training, even for
-  smoke tests). Local machine is only for: writing code, Block A/B data prep, tiny non-training
-  checks (e.g. toy eval unit test), and running the Streamlit app (Block G).
-- **Local environment is `conda activate py311`** — never the system Python (3.14).
-- **Colab flow (PLAN.md §3):** GPU runtime → log `!nvidia-smi` / `torch.cuda.is_available()`
-  (never assume GPU type) → mount Google Drive → sync code + `data/processed/` + prep artifacts
-  via zip upload → train → save checkpoints/artifacts to Drive **after every improving epoch**
-  → **download artifacts into local `artifacts/` before ending the Colab session**. On disconnect,
-  remount and resume from the Drive checkpoint.
+- **Original decision:** all training steps run on Google Colab (GPU runtime) in
+  `notebooks/colab_training.ipynb` (Block D fitting, Block E GRU4Rec incl. smoke epoch,
+  Block F alpha search + final test eval).
+- **Update (user decision, same day):** the user also runs work on the **local RTX 3050**
+  (CUDA torch `2.5.1+cu121` installed in the `py311` env). Local GPU use is allowed now;
+  Colab remains available for the training notebook. Do not refuse local GPU runs.
+- **Local environment is `conda activate py311`** (never the system Python 3.14).
+- **Colab flow (PLAN.md §3), if used:** GPU runtime → log `!nvidia-smi` /
+  `torch.cuda.is_available()` (never assume GPU type) → mount Google Drive → sync code +
+  `data/processed/` + prep artifacts via zip upload → train → save checkpoints/artifacts to
+  Drive **after every improving epoch** → **download artifacts into local `artifacts/` before
+  ending the Colab session**. On disconnect, remount and resume from the Drive checkpoint.
 - The Streamlit app (`app.py`) only *loads* artifacts — it never trains, fits, or mines.
 
 ## Official project brief — Project 4 (see `PLAN.md` §1b for traceability)

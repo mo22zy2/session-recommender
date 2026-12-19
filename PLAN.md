@@ -61,25 +61,25 @@ that only loads pre-trained artifacts.
 | Hybrid | Per-session min-max blend, α tuned on val |
 | Metrics | Recall@10, MRR@10, ms/session |
 | UI | Streamlit, 3 tabs, artifact-only loading |
-| **Training** | **Google Colab GPU — every training step, never locally** (user decision 2026-12-19) |
-| **Local env** | **`conda activate py311`** (never system Python 3.14) |
+| **Training** | **Google Colab GPU** (original decision) — **updated 2026-12-19: the local RTX 3050 (CUDA torch in py311) is also allowed** |
+| **Local env** | **`conda activate py311`** (never system Python 3.14); torch `2.5.1+cu121` installed |
 
 **Cut (do not build):** SASRec, Transformers4Rec, Flask/API, ablations, hyperparameter search, NDCG.
 
-## 3. 🧠 Memory — training on Google Colab, every step
+## 3. 🧠 Memory — training environment
 
-*Do not override; do not train locally. Local RTX 3050 is not used for training, even smoke tests.*
+*Recorded 2026-12-19; updated 2026-12-19: local GPU allowed too.*
 
-- **On Colab:** fitting Popularity/Rules/PrefixSpan/SKNN + val evals (D), GRU4Rec training incl.
-  smoke epoch (E), α grid-search + final test eval (F).
-- **Locally:** code, Block A/B prep, toy unit test, Streamlit app.
+- **Original:** all training on Colab (D fitting, E GRU4Rec incl. smoke epoch, F alpha + test).
+- **Update (user decision):** the user also runs work on the **local RTX 3050**
+  (CUDA torch `2.5.1+cu121` in `py311`). Local GPU use is allowed; Colab stays available.
+- **Locally:** code, Block A/B prep, Streamlit app, and now GPU experiments as the user chooses.
 - **Colab flow:** GPU runtime → log `!nvidia-smi` + `torch.cuda.is_available()` (never assume GPU
   type) → mount Drive → get code+inputs via **zip upload** (src, requirements, `data/processed/`,
   prep artifacts; don't rely on git-clone auth) → train → save artifacts to Drive after every
   improving epoch → **download artifacts to local `artifacts/` before closing the session**.
   On disconnect: remount, resume from Drive checkpoint, note it in the log.
-- Colab has torch preinstalled: assert ≥2.2, install only pandas/pyarrow/scikit-learn/scipy/
-  prefixspan/matplotlib/streamlit.
+- Colab has torch preinstalled: assert ≥2.2, never reinstall torch there.
 
 ## 4. Data Facts (verified)
 
