@@ -10,7 +10,9 @@ Persistent instructions for any agent/session working in this repo.
 *Updated 2026-12-19 (final): everything runs locally.*
 
 - **All code, training and evaluation run locally** on the RTX 3050
-  (`torch 2.5.1+cu121` installed in the `py311` env).
+  (`torch 2.5.1+cu121` installed in the `py311` env). Exception (user request
+  2026-12-19): the GRU4Rec part may also run on Colab via
+  `notebooks/gru4rec_colab.ipynb` (same cells as `training.ipynb` Block E).
 - **Local environment is `conda activate py311`** (never the system Python 3.14).
 - Pipeline notebooks: `01_clean.ipynb` → `02_features.ipynb` → `training.ipynb` (models, GPU).
 - Save checkpoints/artifacts to `artifacts/` after every improving epoch; the Streamlit app
