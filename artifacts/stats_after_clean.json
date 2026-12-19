@@ -1,0 +1,79 @@
+{
+  "label": "CLEANED",
+  "rows": 448186,
+  "sessions": 105572,
+  "items": 17444,
+  "timestamp_min": "2014-09-25 03:38:46.073000+00:00",
+  "timestamp_max": "2014-09-30 02:59:59.430000+00:00",
+  "nulls_per_column": {
+    "session_id": 0,
+    "timestamp": 0,
+    "item_id": 0,
+    "category": 0
+  },
+  "exact_duplicate_rows": 0,
+  "session_length": {
+    "mean": 4.245311,
+    "std": 4.388399,
+    "min": 2.0,
+    "median": 3.0,
+    "p75": 5.0,
+    "p90": 8.0,
+    "p99": 22.0,
+    "max": 146.0
+  },
+  "pct_sessions_length_1": 0.0,
+  "item_freq_mean": 25.692845677596882,
+  "item_freq_median": 4.0,
+  "category_nunique": 42,
+  "top_categories": {
+    "S": 256841,
+    "1": 50003,
+    "3": 39079,
+    "2": 29252,
+    "0": 25110,
+    "7": 11808,
+    "5": 9975,
+    "6": 9118,
+    "4": 6619,
+    "8": 4498,
+    "9": 2888,
+    "11": 1554,
+    "10": 727,
+    "12": 643,
+    "2089300095": 10
+  },
+  "cleaning_steps": {
+    "drop_null_keys": {
+      "rows_before": 33003944,
+      "rows_after": 33003944,
+      "rows_removed": 0
+    },
+    "fill_null_category": {
+      "rows_filled": 0
+    },
+    "drop_exact_duplicates": {
+      "rows_before": 33003944,
+      "rows_after": 33003875,
+      "rows_removed": 69
+    },
+    "drop_consecutive_repeats": {
+      "rows_before": 33003875,
+      "rows_after": 28971543,
+      "rows_removed": 4032332
+    },
+    "drop_short_sessions": {
+      "rows_before": 28971543,
+      "rows_after": 26478389,
+      "rows_removed": 2493154
+    }
+  },
+  "slice_info": {
+    "sessions_before": 6756575,
+    "sessions_kept": 105572,
+    "sessions_dropped": 6651003,
+    "cutoff_timestamp": "2014-09-25 04:40:22.102000+00:00",
+    "rows_before": 26478389,
+    "rows_after": 448186
+  }
+}

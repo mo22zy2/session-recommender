@@ -1,0 +1,80 @@
+{
+  "splits": {
+    "train": {
+      "rows": 337550,
+      "sessions": 81508,
+      "items": 16610,
+      "time_min": "2014-09-25 03:38:46.073000+00:00",
+      "time_max": "2014-09-28 02:54:37.996000+00:00",
+      "unk_rows": 18318,
+      "unk_row_rate": 0.05426751592356688,
+      "target_unk_rate": 0.055033939744260706
+    },
+    "val": {
+      "rows": 49667,
+      "sessions": 10757,
+      "items": 6250,
+      "time_min": "2014-09-28 02:50:05.920000+00:00",
+      "time_max": "2014-09-29 02:59:23.157000+00:00",
+      "unk_rows": 2319,
+      "unk_row_rate": 0.046690961805625465,
+      "target_unk_rate": 0.04893343613466975
+    },
+    "test": {
+      "rows": 60969,
+      "sessions": 13307,
+      "items": 6645,
+      "time_min": "2014-09-29 02:37:20.695000+00:00",
+      "time_max": "2014-09-30 02:59:59.430000+00:00",
+      "unk_rows": 2762,
+      "unk_row_rate": 0.04530171070544047,
+      "target_unk_rate": 0.047438210733918004
+    }
+  },
+  "vocab": {
+    "n_items": 7144,
+    "vocab_size": 7146,
+    "min_item_clicks": 5
+  },
+  "bounds": {
+    "T": "2014-09-30 02:59:59.430000+00:00",
+    "train_end": "2014-09-28 02:59:59.430000+00:00",
+    "val_end": "2014-09-29 02:59:59.430000+00:00",
+    "sessions": {
+      "train": 81508,
+      "val": 10757,
+      "test": 13307
+    },
+    "rows": {
+      "train": 337550,
+      "val": 49667,
+      "test": 60969
+    }
+  },
+  "feature_columns": [
+    "item_idx",
+    "Time_Diff",
+    "Hour_of_Day",
+    "Day_of_Week",
+    "Session_Length",
+    "Item_Popularity",
+    "Category_Freq",
+    "Time_Diff_scaled",
+    "Item_Popularity_scaled",
+    "Session_Length_scaled"
+  ],
+  "scalers": {
+    "Time_Diff": {
+      "mean": 3.2080840169087,
+      "scale": 2.1248699503048525
+    },
+    "Item_Popularity": {
+      "mean": 4.949146078354358,
+      "scale": 2.043230597262005
+    },
+    "Session_Length": {
+      "mean": 1.9213088716605218,
+      "scale": 0.7388042483302456
+    }
+  }
+}
