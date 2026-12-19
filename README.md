@@ -47,12 +47,16 @@ conda activate py311
 pip install -r requirements.txt
 ```
 
-Download the [YooChoose dataset](https://zenodo.org/records/7412233) and place
-the extracted, headerless click file at `data/raw/yoochoose-clicks.dat`.
-The dataset and trained binaries are excluded from Git. The preparation
-notebook loads the raw file into memory and requires substantial RAM.
+Prepared data and trained models are included. To launch the dashboard after
+installing dependencies, run `streamlit run app.py` from the project root.
+The raw dataset is excluded. To repeat preparation, download the
+[YooChoose dataset](https://zenodo.org/records/7412233) and place the headerless
+click file at `data/raw/yoochoose-clicks.dat`. The preparation notebook loads
+the raw file into memory and requires substantial RAM.
 
 ## Run
+
+The included artifacts allow immediate use of the dashboard. To rebuild them:
 
 1. Open `notebooks/01_clean_eda_features.ipynb` with the Python environment
    above and run all cells. It generates the splits, encoded sequences and plots.

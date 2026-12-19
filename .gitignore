@@ -1,5 +1,7 @@
 # Raw dataset (downloaded from Zenodo, never committed)
-data/
+data/*
+!data/processed/
+!data/for_colab/
 *.zip
 *.dat
 
@@ -11,6 +13,10 @@ artifacts/*.npz
 *.pkl
 *.joblib
 *.parquet
+!data/processed/*.parquet
+!data/for_colab/*.parquet
+!artifacts/*.pt
+!artifacts/*.joblib
 notebooks/artifacts/
 
 # Local editor and environment files
