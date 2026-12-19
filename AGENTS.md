@@ -7,21 +7,14 @@ Persistent instructions for any agent/session working in this repo.
 
 ## 🧠 Memory: training environment
 
-*Recorded by the user on 2026-12-19; updated the same day.*
+*Updated 2026-12-19 (final): everything runs locally.*
 
-- **Original decision:** all training steps run on Google Colab (GPU runtime) in
-  `notebooks/colab_training.ipynb` (Block D fitting, Block E GRU4Rec incl. smoke epoch,
-  Block F alpha search + final test eval).
-- **Update (user decision, same day):** the user also runs work on the **local RTX 3050**
-  (CUDA torch `2.5.1+cu121` installed in the `py311` env). Local GPU use is allowed now;
-  Colab remains available for the training notebook. Do not refuse local GPU runs.
+- **All code, training and evaluation run locally** on the RTX 3050
+  (`torch 2.5.1+cu121` installed in the `py311` env).
 - **Local environment is `conda activate py311`** (never the system Python 3.14).
-- **Colab flow (PLAN.md §3), if used:** GPU runtime → log `!nvidia-smi` /
-  `torch.cuda.is_available()` (never assume GPU type) → mount Google Drive → sync code +
-  `data/processed/` + prep artifacts via zip upload → train → save checkpoints/artifacts to
-  Drive **after every improving epoch** → **download artifacts into local `artifacts/` before
-  ending the Colab session**. On disconnect, remount and resume from the Drive checkpoint.
-- The Streamlit app (`app.py`) only *loads* artifacts — it never trains, fits, or mines.
+- Pipeline notebooks: `01_clean.ipynb` → `02_features.ipynb` → `training.ipynb` (models, GPU).
+- Save checkpoints/artifacts to `artifacts/` after every improving epoch; the Streamlit app
+  (`app.py`, the only `.py` file) only *loads* artifacts — it never trains, fits, or mines.
 
 ## Official project brief — Project 4 (see `PLAN.md` §1b for traceability)
 
@@ -42,7 +35,7 @@ in README + report (verify every requirement is demonstrated).
 - **Implementation style (user decision 2026-12-19):** use notebooks (`.ipynb`), not `.py`
   modules; keep it simple, no overengineering. The only necessary `.py` is `app.py`
   (Streamlit entrypoint). Pipeline stages: `notebooks/01_clean.ipynb`, `02_features.ipynb`;
-  all models/training go in `notebooks/colab_training.ipynb`.
+  all models/training go in `notebooks/training.ipynb`.
 - Dataset: YooChoose clicks, most recent **1/64** of sessions; buys file only for one optional plot.
 - Split: **24h windows anchored at the last session-end** (test = last 24h, val = previous 24h,
   train = rest). Fit every encoder/scaler/statistic on **train only** — leakage invalidates results.

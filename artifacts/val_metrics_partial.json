@@ -11,7 +11,7 @@
       "n_sessions": 10757,
       "n_prefixes": 37006,
       "skipped_unk_targets": 1904,
-      "ms_per_session": 0.08015097899018264,
+      "ms_per_session": 0.0806971736542897,
       "by_length": {
         "1-2": {
           "recall@10": 0.06994171523730225,
@@ -37,7 +37,7 @@
       "n_sessions": 10757,
       "n_prefixes": 37006,
       "skipped_unk_targets": 1904,
-      "ms_per_session": 0.23058614055943838,
+      "ms_per_session": 0.23404010653524976,
       "by_length": {
         "1-2": {
           "recall@10": 0.4492684667538956,
@@ -63,7 +63,7 @@
       "n_sessions": 10757,
       "n_prefixes": 37006,
       "skipped_unk_targets": 1904,
-      "ms_per_session": 0.17689261197359812,
+      "ms_per_session": 0.13846981342357317,
       "by_length": {
         "1-2": {
           "recall@10": 0.10735101700963483,
@@ -89,7 +89,7 @@
       "n_sessions": 10757,
       "n_prefixes": 37006,
       "skipped_unk_targets": 1904,
-      "ms_per_session": 0.4076033479592795,
+      "ms_per_session": 0.4177720919402088,
       "by_length": {
         "1-2": {
           "recall@10": 0.5090400856429166,

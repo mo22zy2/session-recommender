@@ -55,7 +55,7 @@ The raw files are **not** committed (large, ignored by git).
 ```
 session-recommender/
 ├── PLAN.md                    # single source of truth: full build plan
-├── AGENTS.md                  # project memory (training-on-Colab rule)
+├── AGENTS.md                  # project memory (local-GPU training rule)
 ├── project_srs.md             # original requirements / locked decisions
 ├── app.py                     # Streamlit demo (3 tabs, artifact-only)
 ├── data/
@@ -63,7 +63,7 @@ session-recommender/
 │   └── processed/             # cleaned + split parquets (not committed)
 ├── notebooks/
 │   ├── main.ipynb             # raw/cleaned EDA prototype
-│   └── colab_training.ipynb   # ALL training runs (Google Colab, GPU)
+│   └── training.ipynb         # ALL training runs (local GPU)
 ├── src/
 │   ├── clean.py               # Block A: cleaning + 1/64 slice
 │   ├── features.py            # Block B: time split, encoders, features
@@ -76,8 +76,7 @@ session-recommender/
 
 ## Setup (local)
 
-Local environment is for data prep and the app only — **all training runs on
-Google Colab** (see below).
+Everything runs locally on the RTX 3050 GPU (`conda activate py311`).
 
 ```bash
 conda activate py311
@@ -93,10 +92,9 @@ pip install -r requirements.txt
    python -m src.features    # 24h time split + train-only encoders
    ```
 
-2. **Train on Google Colab** — open `notebooks/colab_training.ipynb` with a GPU
-   runtime. Upload `src/`, `requirements.txt`, `data/processed/` and the prep
-   artifacts, then run Blocks D → E → F. Artifacts are written to Google Drive
-   and downloaded back into `artifacts/`.
+2. **Train on the local GPU** — open `notebooks/training.ipynb`
+   (`conda activate py311`) and run Blocks C → D → E → F. Artifacts are written
+   to `artifacts/`; the optional W&B cell logs metrics if wandb is installed.
 
 3. **Run the demo locally**
 

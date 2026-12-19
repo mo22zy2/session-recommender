@@ -7,7 +7,7 @@
 > **Implementation style (user decision 2026-12-19):** code lives in **notebooks (`.ipynb`)**,
 > not `.py` modules, and stays as simple as possible (no overengineering). Where the blocks
 > below say `src/xxx.py`, read `notebooks/0x_xxx.ipynb` (clean + features local) or a cell of
-> `notebooks/colab_training.ipynb` (models/training). The only necessary `.py` file is
+> `notebooks/training.ipynb` (models/training). The only necessary `.py` file is
 > `app.py` (Streamlit requires a Python entrypoint).
 
 ## 1. Goal
@@ -61,25 +61,21 @@ that only loads pre-trained artifacts.
 | Hybrid | Per-session min-max blend, α tuned on val |
 | Metrics | Recall@10, MRR@10, ms/session |
 | UI | Streamlit, 3 tabs, artifact-only loading |
-| **Training** | **Google Colab GPU** (original decision) — **updated 2026-12-19: the local RTX 3050 (CUDA torch in py311) is also allowed** |
+| **Training** | **Local RTX 3050 GPU** (`conda activate py311`, CUDA torch) |
 | **Local env** | **`conda activate py311`** (never system Python 3.14); torch `2.5.1+cu121` installed |
 
 **Cut (do not build):** SASRec, Transformers4Rec, Flask/API, ablations, hyperparameter search, NDCG.
 
 ## 3. 🧠 Memory — training environment
 
-*Recorded 2026-12-19; updated 2026-12-19: local GPU allowed too.*
+*Updated 2026-12-19 (final): everything runs locally.*
 
-- **Original:** all training on Colab (D fitting, E GRU4Rec incl. smoke epoch, F alpha + test).
-- **Update (user decision):** the user also runs work on the **local RTX 3050**
-  (CUDA torch `2.5.1+cu121` in `py311`). Local GPU use is allowed; Colab stays available.
-- **Locally:** code, Block A/B prep, Streamlit app, and now GPU experiments as the user chooses.
-- **Colab flow:** GPU runtime → log `!nvidia-smi` + `torch.cuda.is_available()` (never assume GPU
-  type) → mount Drive → get code+inputs via **zip upload** (src, requirements, `data/processed/`,
-  prep artifacts; don't rely on git-clone auth) → train → save artifacts to Drive after every
-  improving epoch → **download artifacts to local `artifacts/` before closing the session**.
-  On disconnect: remount, resume from Drive checkpoint, note it in the log.
-- Colab has torch preinstalled: assert ≥2.2, never reinstall torch there.
+- **All code, training and evaluation run locally** on the RTX 3050
+  (`torch 2.5.1+cu121`, `conda activate py311`).
+- **Local environment is `conda activate py311`** (never the system Python 3.14).
+- Pipeline: `notebooks/01_clean.ipynb` → `02_features.ipynb` → `training.ipynb` (models).
+- Save checkpoints/artifacts to `artifacts/` after every improving epoch; the Streamlit app
+  only loads artifacts.
 
 ## 4. Data Facts (verified)
 
@@ -122,7 +118,7 @@ session-recommender/
 ├── notebooks/
 │   ├── 01_clean.ipynb         # Block A (local)
 │   ├── 02_features.ipynb      # Block B (local)
-│   ├── colab_training.ipynb   # ALL training runs (Blocks C–F models)
+│   ├── training.ipynb         # ALL training runs (Blocks C–F models)
 │   └── main.ipynb             # original EDA record
 ├── data/raw/                  # .dat files (git-ignored)
 ├── data/processed/            # parquets + session pickles (git-ignored)
@@ -136,17 +132,16 @@ session-recommender/
 repo root and prints its key stats; encoded ids `0`=padding, `1..N`=train items, `N+1`=UNK; every model
 exposes `score_all(session) -> np.ndarray` (length N+2, higher = better) + `predict(session, 10)`;
 artifacts saved as plain data (dicts/JSON/npz/`state_dict`), never pickled custom objects
-(Colab↔local version safety); `.gitignore`: ignore `data/`, `artifacts/*.pt|*.pkl|*.npz`,
+(file portability); `.gitignore`: ignore `data/`, `artifacts/*.pt|*.pkl|*.npz`,
 `outputs/`; commit `metrics.json`, stats JSONs, plots, report.
 
 ## 7. Build Order
 
 ```
-Phase 0 (conda py311 + Colab setup) → A Clean → B Split+Features → C Eval harness
-                                                          │
-        D Mining+ML ◄─────────────────────────────────────┘      ┐
-        E GRU4Rec → F Hybrid → G Streamlit app → H Delivery       │ D+E+F on Colab
-                                                                  ┘
+Phase 0 (conda py311 + GPU check) → A Clean → B Split+Features → C Eval harness
+                                                         │
+                 D Mining+ML ◄─────────────────────────┘
+                 E GRU4Rec → F Hybrid → G Streamlit app → H Delivery
 ```
 
 ---
@@ -159,9 +154,9 @@ Phase 0 (conda py311 + Colab setup) → A Clean → B Split+Features → C Eval 
 - [ ] Create folders: `src/models/`, `data/processed/`, `artifacts/`, `outputs/plots/`
       (+ `__init__.py` in `src/` and `src/models/`)
 - [ ] Confirm raw files exist
-- [ ] Create `notebooks/colab_training.ipynb`: GPU runtime, `!nvidia-smi` + CUDA check logged,
-      Drive mount, zip-upload workflow documented (one cell per step, kept in repo as run record)
-- **Gate:** local imports OK; Colab shows CUDA `True` with GPU name logged.
+- [ ] Create `notebooks/training.ipynb`: `!nvidia-smi` + CUDA check, inputs check
+      (kept in repo as the run record)
+- **Gate:** local imports OK; GPU check shows CUDA `True` with GPU name logged.
 
 ---
 
@@ -230,7 +225,7 @@ Phase 0 (conda py311 + Colab setup) → A Clean → B Split+Features → C Eval 
       tie-break (higher score, then lower idx); candidates `1..N` only
 - [ ] Prefixes with **UNK target excluded** from Recall/MRR denominators; count them
 - [ ] `evaluate(model, sessions)`: Recall@10, MRR@10, `ms_per_session` **and** `ms_per_prefix`
-      (CUDA-synced timing on Colab; warm-up excluded), breakdown 1–2 / 3–5 / 6+
+      (CUDA-synced timing on GPU; warm-up excluded), breakdown 1–2 / 3–5 / 6+
 - [ ] Model interface: `score_all(session)`; optional batch scorer for GRU (all prefix positions
       in one forward pass)
 - [ ] Toy test locally: `[10,20,30]` with fake scorer → recall=1, rank=1, mrr=1
@@ -238,43 +233,42 @@ Phase 0 (conda py311 + Colab setup) → A Clean → B Split+Features → C Eval 
 
 ---
 
-## Block D — Mining + ML (Google Colab: fit + val-eval) → `src/models/`
+## Block D — Mining + ML (local GPU) → `notebooks/training.ipynb`
 
-*Write/debug code locally; fit/evaluate on Colab. Inputs: split parquets + `encoders.pkl`/sessions;
-outputs downloaded to local `artifacts/`.*
+*Everything runs locally on the RTX 3050. Inputs: session pickles + prep artifacts from Block B; outputs saved to `artifacts/`.*
 
 - [ ] **Popularity** (`popularity.py`): train frequency vector; Top-10 sanity check
 - [ ] **Rules** (`rules.py`): consecutive pair counts; confidence = count(A→B)/count(A→·);
       lift = conf/P(B); min support 5; score by confidence of last known item, fallback
       second-to-last → popularity; save `rules.json`
-- [ ] **PrefixSpan** (`prefixspan_model.py`): toy-verify `min_support` semantics on Colab first
+- [ ] **PrefixSpan** (`prefixspan_model.py`): toy-verify `min_support` semantics first (done: it is an absolute count)
       (fraction vs count — don't assume); sample ≤20k train sessions (seed 42), maxlen 3,
       5-min budget, shrink sample/length before anything else; score = summed support of
       patterns ending with last 1–2 items, fallback popularity; save `prefixspan_patterns.json`
 - [ ] **Session-KNN** (`sknn.py`): within-session co-occurrence (cap 50 clicks/session),
       cosine CSR, top-100 neighbors/item; score = decayed sum over last 5 known items
       (last=1.0, ×0.8 per step); save `sknn_similarity.npz` + pop array
-- **Gate:** val metrics for all 4 in a run log; artifacts downloaded and reloadable locally.
+- **Gate:** val metrics for all 4 in a run log; artifacts reloadable.
 
 ---
 
-## Block E — GRU4Rec (Google Colab) → `src/models/gru4rec.py`
+## Block E — GRU4Rec (local GPU) → `notebooks/training.ipynb`
 
-- [ ] Smoke test on Colab first: 200 examples, 1 epoch, loss decreases, checkpoint loads
+- [ ] Smoke test first: 200 examples, 1 epoch, loss decreases, checkpoint loads
 - [ ] Data: encoded train sessions, UNK kept; pad batches with 0, batch 512, shuffle, seed 42
 - [ ] Model: `Embedding(N+2,128,padding_idx=0)` → `GRU(128,batch_first=True)` →
       `Linear(128,N+2)` at **every timestep**; CE at each position predicting next item
       (mask padding); Adam 1e-3
 - [ ] Assert `torch.cuda.is_available()` (fail loudly, no CPU fallback); log GPU name
 - [ ] 3–5 epochs; val eval each epoch; early stop on val Recall@10 (patience 2); save best to
-      Drive `artifacts/gru4rec.pt` = `{state_dict, config, vocab_size, best_val_recall}` after
-      every improvement; per-epoch log to Drive + notebook output
-- [ ] Download `gru4rec.pt` to local `artifacts/`; **val metrics only — no test**
+      `artifacts/gru4rec.pt` = `{state_dict, config, vocab_size, best_val_recall}` after
+      every improvement; per-epoch log to the notebook output + a log file
+- [ ] `gru4rec.pt` already in `artifacts/`; **val metrics only — no test**
 - **Gate:** checkpoint loads locally; val metrics recorded; run log (GPU, epochs, best val) in repo.
 
 ---
 
-## Block F — Hybrid + Final Results (Google Colab) → `src/models/hybrid.py`
+## Block F — Hybrid + Final Results (local) → `notebooks/training.ipynb`
 
 - [ ] Per-session min-max normalize full score vectors (union of candidates + popularity top-100)
 - [ ] Short-session rule (prefix ≤2 or last item rare <5 train clicks): equal-weight
@@ -283,7 +277,7 @@ outputs downloaded to local `artifacts/`.*
 - [ ] α grid 0.0–1.0 step 0.1 on **val only** (tie → higher MRR); log full α curve; freeze α
 - [ ] **Single test evaluation** of all models + hybrid
 - [ ] `artifacts/metrics.json` (downloaded to local): split sizes, vocab, α, α curve,
-      `training_environment: "google-colab"`, `colab_gpu`, per-model recall@10/mrr@10/
+      `training_environment: "local-gpu"`, `gpu`, per-model recall@10/mrr@10/
       ms_per_session/ms_per_prefix/by_length — feeds app Tab 3 and README table
 - [ ] Optional `src/run_pipeline.py` (skip if behind)
 - **Gate:** metrics.json exists; README table generated from it, never hand-typed.
@@ -293,7 +287,7 @@ outputs downloaded to local `artifacts/`.*
 ## Block G — Streamlit App (local) → `app.py`
 
 > App only loads artifacts — no training, fitting, or mining. Missing artifacts → clear error
-> pointing to `notebooks/colab_training.ipynb`.
+> pointing to `notebooks/training.ipynb`.
 
 - [ ] Cached loads: `@st.cache_resource` (models/matrices), `@st.cache_data` (stats/metrics/plots)
 - [ ] **Tab 1 Data:** Raw/Prepared toggle → stats JSON tables + saved PNGs
@@ -310,12 +304,12 @@ outputs downloaded to local `artifacts/`.*
 ## Block H — Delivery (local)
 
 - [ ] Rewrite `README.md`: dataset section (Linux commands too — data already present),
-      shipped pipeline, run order (conda py311 prep → **Colab training** → download artifacts →
-      `streamlit run app.py`), Colab rule stated, remove SASRec/API/NDCG promises
+      shipped pipeline, run order (conda py311 → prep notebooks → training notebook on the local
+      GPU → `streamlit run app.py`), remove SASRec/API/NDCG promises
 - [ ] Results table pasted **from `metrics.json`**
 - [ ] `report.md`: problem → pipeline → before/after plots → results → per-model analysis by
       length bucket → limitations (24h-window reason, train-only vocab, UNK exclusion,
-      unused features, actual Colab GPU, PrefixSpan sample)
+      unused features, actual GPU, PrefixSpan sample)
 - [ ] **Final requirement specification (only after everything is done):** fill the "Evidence"
       column of §1b with real paths + numbers from the completed run; copy the completed
       matrix into `README.md` (§Verification) + `report.md` (§Requirement mapping). For each
@@ -345,7 +339,7 @@ outputs downloaded to local `artifacts/`.*
 
 **Quality gates (how we keep the results valid):**
 - [ ] 24h-window split, no overlap; test evaluated exactly once after α frozen on val
-- [ ] Seeds fixed at 42; all training ran on Colab; artifacts reproducible
+- [ ] Seeds fixed at 42; training reproducible on the local GPU
 - [ ] Clean-room rehearsal (conda py311 → `streamlit run app.py` → 3-item demo) passed
 
 ## 8. Risks & Drop Order
@@ -355,7 +349,7 @@ outputs downloaded to local `artifacts/`.*
 | Leakage | Split first (B); train-only vocab/stats; α on val only; test once (F) |
 | Partial-day test set | 24h windows at `T`; abort if test <5k (B) |
 | PrefixSpan slow/API mismatch | Toy-verify API first; sample/length/support cuts; 5-min budget |
-| GRU memory | Check assigned Colab GPU; top-K vocab cap if needed; smoke test first |
-| Colab disconnect | Drive checkpoints every improvement; download before closing; resume from Drive |
+| GRU memory (6 GB) | top-K vocab cap if needed; smoke test first |
+| Crash loses work | checkpoint after every improving epoch; artifacts saved per block |
 | Python 3.14 system | Always `conda activate py311` |
 | Behind schedule | Drop: buys plot → transition plot → PrefixSpan depth → run_pipeline. **Never drop:** eval, GRU, hybrid, app |
