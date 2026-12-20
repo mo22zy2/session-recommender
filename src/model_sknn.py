@@ -8,10 +8,15 @@ from scipy.sparse import csr_matrix, diags
 
 
 def build_sknn(sessions):
-    items = sorted(set(x for s in sessions for x in s)); index = {x: i for i, x in enumerate(items)}
-    rows = []; cols = []
+    """Compute item cosine similarities from a sparse session-item matrix."""
+    items = sorted(set(x for s in sessions for x in s))
+    index = {x: i for i, x in enumerate(items)}
+    rows = []
+    cols = []
     for r, s in enumerate(sessions):
-        for x in set(s): rows.append(r); cols.append(index[x])
+        for x in set(s):
+            rows.append(r)
+            cols.append(index[x])
     matrix = csr_matrix(
         (np.ones(len(rows), dtype=np.float32), (rows, cols)),
         shape=(len(sessions), len(items)),
@@ -23,9 +28,12 @@ def build_sknn(sessions):
 
 
 def score_sknn(model, prefix):
-    scores = Counter(); weights = [1.0, .7, .4]
+    """Combine similarities from the three most recent clicks."""
+    scores = Counter()
+    weights = [1.0, 0.7, 0.4]
     for item, weight in zip(prefix[-3:][::-1], weights):
-        if item not in model["index"]: continue
+        if item not in model["index"]:
+            continue
         row = model["similarity"].getrow(model["index"][item])
         for column, value in zip(row.indices, row.data):
             scores[model["items"][column]] += weight * float(value)
@@ -34,10 +42,13 @@ def score_sknn(model, prefix):
 
 def main():
     root = Path(__file__).resolve().parents[1]
-    sessions = [list(x) for x in pd.read_parquet(root / "data/for_colab/train.parquet")["items"]]
+    sessions = [
+        list(x) for x in pd.read_parquet(root / "data/for_colab/train.parquet")["items"]
+    ]
     os.makedirs(root / "artifacts", exist_ok=True)
     joblib.dump(build_sknn(sessions), root / "artifacts/sknn.joblib")
     print("Produced Session-KNN item cosine model")
 
 
-if __name__ == "__main__": main()
+if __name__ == "__main__":
+    main()

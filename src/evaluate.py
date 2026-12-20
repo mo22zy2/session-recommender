@@ -6,13 +6,18 @@ import pandas as pd
 
 
 def load_sessions(path):
+    """Load encoded sequences or reconstruct sessions from click rows."""
     df = pd.read_parquet(path)
     if "items" in df.columns:
         return [list(x) for x in df["items"]]
-    return [g.sort_values("Timestamp")["ItemID"].tolist() for _, g in df.groupby("SessionID")]
+    return [
+        g.sort_values("Timestamp")["ItemID"].tolist()
+        for _, g in df.groupby("SessionID")
+    ]
 
 
 def make_prefixes(sessions, max_samples=20000, seed=42):
+    """Create prefix-target pairs and sample them deterministically if needed."""
     rows = []
     for session in sessions:
         for end in range(1, len(session)):
@@ -24,6 +29,7 @@ def make_prefixes(sessions, max_samples=20000, seed=42):
 
 
 def evaluate(predict_fn, sessions):
+    """Measure ranking quality and prediction time for session prefixes."""
     rows = make_prefixes(sessions)
     hits = 0
     reciprocal = 0.0
@@ -36,9 +42,9 @@ def evaluate(predict_fn, sessions):
     for prefix, target in rows:
         start = time.perf_counter()
         seen = set(prefix)
-        prediction = list(dict.fromkeys(
-            item for item in predict_fn(prefix) if item not in seen
-        ))[:10]
+        prediction = list(
+            dict.fromkeys(item for item in predict_fn(prefix) if item not in seen)
+        )[:10]
         elapsed += time.perf_counter() - start
         recommended.update(prediction)
         rank = prediction.index(target) + 1 if target in prediction else 0
@@ -73,9 +79,14 @@ def evaluate(predict_fn, sessions):
 
 
 def top10(score_fn, prefix):
+    """Return the ten highest-scoring items not already in the prefix."""
     scores = score_fn(prefix)
     seen = set(prefix)
-    return [item for item, _ in sorted(scores.items(), key=lambda x: (-x[1], x[0])) if item not in seen][:10]
+    return [
+        item
+        for item, _ in sorted(scores.items(), key=lambda x: (-x[1], x[0]))
+        if item not in seen
+    ][:10]
 
 
 def save_json(path, value):

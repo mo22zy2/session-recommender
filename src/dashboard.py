@@ -15,7 +15,15 @@ from models_mining import score_popularity, score_rules, score_prefixspan
 from run_all_eval import load_gru
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS = ["Popularity", "Rules", "PrefixSpan", "Session-KNN", "GRU4Rec", "SR-SAN", "Hybrid"]
+MODELS = [
+    "Popularity",
+    "Rules",
+    "PrefixSpan",
+    "Session-KNN",
+    "GRU4Rec",
+    "SR-SAN",
+    "Hybrid",
+]
 
 
 def read_json(name):
@@ -26,7 +34,12 @@ def read_json(name):
 @lru_cache(maxsize=1)
 def load_models():
     folder = ROOT / "artifacts"
-    required = ["mining_models.joblib", "sknn.joblib", "n_items.json", "encoders.joblib"]
+    required = [
+        "mining_models.joblib",
+        "sknn.joblib",
+        "n_items.json",
+        "encoders.joblib",
+    ]
     if not all((folder / name).exists() for name in required):
         return None
     mining = joblib.load(folder / required[0])
@@ -66,13 +79,21 @@ def recommend(prefix):
     scores["GRU4Rec"] = gru_scores(gru, prefix, n) if gru is not None else None
     scores["SR-SAN"] = score_srsan(san, prefix, n) if san is not None else None
     if len(prefix) <= 2:
-        scores["Hybrid"] = blend(scores["Rules"], scores["PrefixSpan"], scores["Session-KNN"])
+        scores["Hybrid"] = blend(
+            scores["Rules"], scores["PrefixSpan"], scores["Session-KNN"]
+        )
     elif scores["GRU4Rec"] is not None:
-        scores["Hybrid"] = weighted_blend(scores["GRU4Rec"], scores["Session-KNN"], alpha)
+        scores["Hybrid"] = weighted_blend(
+            scores["GRU4Rec"], scores["Session-KNN"], alpha
+        )
     else:
         scores["Hybrid"] = None
     return {
-        name: top10(lambda _, values=values: values, prefix) if values is not None else None
+        name: (
+            top10(lambda _, values=values: values, prefix)
+            if values is not None
+            else None
+        )
         for name, values in scores.items()
     }
 
@@ -90,16 +111,22 @@ def exploration():
 
 def eda_figures(summary):
     figures = {}
-    for key, title in [("lengths", "Session length"), ("categories", "Top categories"),
-                       ("missing", "Missing values by column")]:
+    for key, title in [
+        ("lengths", "Session length"),
+        ("categories", "Top categories"),
+        ("missing", "Missing values by column"),
+    ]:
         fig = go.Figure()
         for stage, data in summary.items():
             values = data[key]
             fig.add_bar(name=stage.title(), x=list(values), y=list(values.values()))
         fig.update_layout(title=title, barmode="group", template="plotly_white")
         figures[key] = fig
-    for key, title in [("hour", "Clicks by hour"), ("weekday", "Clicks by weekday"),
-                       ("popularity", "Item popularity rank")]:
+    for key, title in [
+        ("hour", "Clicks by hour"),
+        ("weekday", "Clicks by weekday"),
+        ("popularity", "Item popularity rank"),
+    ]:
         fig = go.Figure()
         for stage, data in summary.items():
             values = data[key]
@@ -108,20 +135,26 @@ def eda_figures(summary):
         if key == "popularity":
             fig.update_yaxes(type="log")
         figures[key] = fig
-    fig = go.Figure(go.Bar(
-        x=[stage.title() for stage in summary],
-        y=[data["exact_duplicates"] for data in summary.values()],
-    ))
+    fig = go.Figure(
+        go.Bar(
+            x=[stage.title() for stage in summary],
+            y=[data["exact_duplicates"] for data in summary.values()],
+        )
+    )
     fig.update_layout(title="Exact duplicate rows", template="plotly_white")
     figures["duplicates"] = fig
     if "raw" in summary and "clean" in summary:
         raw_count = summary["raw"]["rows"]
         clean_count = summary["clean"]["rows"]
-        fig = go.Figure(go.Bar(
-            x=["Retained", "Removed or sampled out"],
-            y=[100 * clean_count / max(1, raw_count),
-               100 * (raw_count - clean_count) / max(1, raw_count)],
-        ))
+        fig = go.Figure(
+            go.Bar(
+                x=["Retained", "Removed or sampled out"],
+                y=[
+                    100 * clean_count / max(1, raw_count),
+                    100 * (raw_count - clean_count) / max(1, raw_count),
+                ],
+            )
+        )
         fig.update_layout(title="Share of full raw clicks (%)", template="plotly_white")
         figures["retained"] = fig
     return figures

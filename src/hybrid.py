@@ -1,25 +1,28 @@
-import json
-import os
-import joblib
 import numpy as np
 import torch
-from evaluate import top10
 
 
 def normalize(scores):
-    if not scores: return {}
-    values = np.array(list(scores.values()), dtype=float); lo, hi = values.min(), values.max()
+    """Scale a score dictionary to the range 0–1."""
+    if not scores:
+        return {}
+    values = np.array(list(scores.values()), dtype=float)
+    lo, hi = values.min(), values.max()
     return {k: (v - lo) / (hi - lo) if hi > lo else 0.0 for k, v in scores.items()}
 
 
 def blend(*parts):
-    out = {}; n = len(parts)
+    """Average normalized scores from the supplied models."""
+    out = {}
+    n = len(parts)
     for part in parts:
-        for k, v in normalize(part).items(): out[k] = out.get(k, 0.0) + v / n
+        for k, v in normalize(part).items():
+            out[k] = out.get(k, 0.0) + v / n
     return out
 
 
 def weighted_blend(first, second, alpha):
+    """Combine two normalized score dictionaries using alpha as the first weight."""
     first = normalize(first)
     second = normalize(second)
     return {
@@ -29,6 +32,7 @@ def weighted_blend(first, second, alpha):
 
 
 def gru_scores(model, prefix, n_items):
+    """Run the trained GRU on the latest 30 clicks."""
     values = torch.tensor([prefix[-30:]], dtype=torch.long)
     with torch.no_grad():
         logits = model(values)[0].tolist()
@@ -36,6 +40,7 @@ def gru_scores(model, prefix, n_items):
 
 
 def choose_alpha(predictors, val_sessions):
+    """Select the GRU weight with the most validation top-ten hits."""
     from evaluate import make_prefixes
 
     alphas = np.linspace(0, 1, 11)
@@ -58,12 +63,14 @@ def choose_alpha(predictors, val_sessions):
             target_scores = scores[:, target_pos, None]
             # Match ascending item IDs when scores tie.
             ranks = 1 + (scores > target_scores).sum(axis=1)
-            ranks += ((scores == target_scores) &
-                      (np.arange(len(items)) < target_pos)).sum(axis=1)
+            ranks += (
+                (scores == target_scores) & (np.arange(len(items)) < target_pos)
+            ).sum(axis=1)
             hits += ranks <= 10
         if row_number % 1000 == 0:
             print(f"Hybrid validation {row_number}/{len(rows)}", flush=True)
     return float(alphas[int(hits.argmax())])
 
 
-if __name__ == "__main__": print("hybrid.py provides score blending and alpha selection")
+if __name__ == "__main__":
+    print("hybrid.py provides score blending and alpha selection")
