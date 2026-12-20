@@ -1,155 +1,181 @@
+"""A simple Streamlit interface for saved recommendations and results."""
+import json
 import sys
 from pathlib import Path
 
+import joblib
 import pandas as pd
-import plotly.express as px
 import streamlit as st
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from dashboard import (
-    MODELS,
-    catalog,
-    comparison_figure,
-    eda_figures,
-    exploration,
-    metrics,
-    recommend,
-)
-from product_art import item_image, item_label, product_art
+from run_all_eval import MODELS, load_models, predict
+from catalog_icons import item_product
 
-st.set_page_config(page_title="Session Recommender", layout="wide")
-st.markdown(
-    """
-<style>
-.block-container {max-width: 1450px; padding-top: 2rem}
-[data-testid="stMetric"] {background: rgba(82,105,181,.10); padding: 14px; border-radius: 12px}
-</style>
-""",
-    unsafe_allow_html=True,
-)
 
-st.title("Session Recommendation Lab")
+@st.cache_resource
+def get_models():
+    return load_models()
+
+
+@st.cache_data
+def read_artifact(name):
+    return json.loads((ROOT / "artifacts" / name).read_text())
+
+
+@st.cache_data
+def item_ids():
+    encoders = joblib.load(ROOT / "artifacts/encoders.joblib")
+    return encoders["inverse_item_map"]
+
+
+@st.cache_data
+def catalog_names():
+    ids = item_ids()
+    return [(int(item), item_product(item, ids)[0], str(raw_id))
+            for item, raw_id in ids.items()]
+
+
+def add_item(item):
+    st.session_state.clicks.append(item)
+
+
+def remove_last():
+    if st.session_state.clicks:
+        st.session_state.clicks.pop()
+
+
+def clear_session():
+    st.session_state.clicks = []
+
+
+def reset_page():
+    st.session_state.catalog_page = 0
+
+
+st.set_page_config(page_title="Session Recommendation", layout="wide")
+st.title("Session-Based Next-Item Recommendation")
 page = st.sidebar.radio(
-    "Dashboard", ["Overview", "Data exploration", "Recommendations", "Model comparison"]
+    "Section", ["Overview", "Data exploration", "Recommendations", "Model comparison"]
 )
-summary = exploration()
-results = metrics()
-
-
-def cards(items):
-    for start in range(0, len(items), 4):
-        for column, item in zip(st.columns(4), items[start : start + 4]):
-            with column.container(border=True):
-                image = item_image(item)
-                if image:
-                    st.image(image, width="stretch")
-                else:
-                    st.image(product_art(item)[1], width="stretch")
-                st.caption(item_label(item))
-
 
 if page == "Overview":
-    st.subheader("Dataset overview")
-    if summary:
-        for col, key in zip(st.columns(3), ["rows", "sessions", "items"]):
-            col.metric(key.title(), f"{summary['clean'][key]:,}")
-    else:
-        st.info("Run the preparation notebook to create EDA summaries.")
-    st.subheader("Pipeline status")
-    for name in [
-        "eda_summary.json",
-        "mining_models.joblib",
-        "sknn.joblib",
-        "gru4rec.pt",
-        "srsan.pt",
-        "metrics.json",
-    ]:
-        st.write(
-            ("Available · " if (ROOT / "artifacts" / name).exists() else "Missing · ")
-            + name
-        )
+    st.header("Dataset overview")
+    stats = read_artifact("clean_stats.json")
+    st.subheader("Full raw data")
+    st.write(f"Clicks: {stats['before']['rows']:,}")
+    st.subheader("Clean retained sample")
+    for column, key in zip(st.columns(3), ["rows", "sessions", "items"]):
+        column.metric(key.title(), f"{stats['after'][key]:,}")
+
 elif page == "Data exploration":
-    st.subheader("Explore the dataset")
-    if summary:
-        stage = st.radio(
-            "Dataset",
-            ["raw", "clean"],
-            format_func=lambda x: {
-                "raw": "Full raw dataset",
-                "clean": "Clean retained sample",
-            }[x],
-            horizontal=True,
-        )
-        st.caption("The clean sample includes filtering and 1/64 session sampling.")
-        figures = eda_figures({stage: summary[stage]})
-        for figure in figures.values():
-            st.plotly_chart(figure, width="stretch")
-        st.metric("Exact duplicate rows", summary[stage]["exact_duplicates"])
-    else:
-        st.info("Run the preparation notebook to create EDA summaries.")
-    for name in [
-        "matched_sessions.png",
-        "compare_lengths.png",
-        "compare_categories.png",
-        "compare_activity.png",
-        "retained_clicks.png",
-        "standardized_features.png",
-        "time_diff_histograms.png",
-        "hour_weekday_heatmap.png",
-        "transition_top30.png",
-    ]:
-        path = ROOT / "assets" / name
+    st.header("Data exploration")
+    plots = {
+        "Missing values and duplicates": "missing_duplicates_before_after.png",
+        "Session lengths": "session_length_distribution.png",
+        "Item popularity": "item_frequency_long_tail.png",
+        "Time difference before and after scaling": "time_diff_histograms.png",
+    }
+    for title, filename in plots.items():
+        path = ROOT / "assets" / filename
         if path.exists():
-            with st.expander(name.replace("_", " ").replace(".png", "").title()):
-                st.image(str(path))
-elif page == "Recommendations":
-    labels = catalog()
-    if not labels:
-        st.info("Run the local model scripts first.")
-    else:
-        choices = list(labels)[:500]
-        selected = st.multiselect(
-            "Choose items in browsing order",
-            choices,
-            max_selections=5,
-            format_func=lambda i: item_label(i),
-        )
-        st.caption(
-            "Illustrative product images. YooChoose does not provide real product names or photos."
-        )
-        if len(selected) >= 2:
-            predictions = recommend(selected)
-            tabs = st.tabs(MODELS)
-            for tab, model in zip(tabs, MODELS):
-                with tab:
-                    if predictions[model] is None:
-                        st.info("Model checkpoint unavailable.")
-                    else:
-                        cards(predictions[model])
+            st.subheader(title)
+            st.image(str(path))
         else:
-            st.info("Select at least two items to compare recommendations.")
+            st.info(f"Run the preparation notebook to create {filename}.")
+
+elif page == "Recommendations":
+    st.header("Session recommendations")
+    st.caption("Build a session, then explore recommendations from each model.")
+    try:
+        ids = item_ids()
+    except FileNotFoundError:
+        st.info("Prepare the data and build the local models first.")
+        st.stop()
+    if "clicks" not in st.session_state:
+        st.session_state.clicks = []
+    if "catalog_page" not in st.session_state:
+        st.session_state.catalog_page = 0
+
+    st.caption("Names and illustrations are examples. ItemIDs identify the actual catalog entries.")
+    st.subheader("1. Choose items")
+    query = st.text_input("Search by name or ItemID", placeholder="e.g. headphones",
+                          on_change=reset_page).strip().lower()
+    catalog = catalog_names()
+    if query:
+        catalog = [row for row in catalog if query in row[1].lower() or query in row[2].lower()]
+
+    page_size = 8
+    pages = max(1, (len(catalog) + page_size - 1) // page_size)
+    current = min(st.session_state.catalog_page, pages - 1)
+    st.session_state.catalog_page = current
+    left, middle, right = st.columns([1, 2, 1])
+    left.button("Previous", disabled=current == 0,
+                on_click=lambda: setattr(st.session_state, "catalog_page", current - 1))
+    middle.caption(f"Page {current + 1} of {pages} · {len(catalog):,} items")
+    right.button("Next", disabled=current >= pages - 1,
+                 on_click=lambda: setattr(st.session_state, "catalog_page", current + 1))
+    if not catalog:
+        st.info("No items match this search.")
+    visible = catalog[current * page_size:(current + 1) * page_size]
+    for start in range(0, len(visible), 4):
+        for column, (item, name, raw_id) in zip(st.columns(4), visible[start:start + 4]):
+            with column.container(border=True):
+                _, svg = item_product(item, ids)
+                st.image(svg, width=72)
+                st.markdown(f"**{name}**")
+                st.caption(f"ID: {raw_id}")
+                st.button("Add", key=f"add_{item}", use_container_width=True,
+                          on_click=add_item, args=(item,))
+
+    prefix = list(st.session_state.clicks)
+    st.subheader("2. Your session")
+    if not prefix:
+        st.info("Click an icon to add an item to your session.")
+        st.stop()
+    st.write(" → ".join(f"{item_product(item, ids)[0]} ({ids[str(item)]})" for item in prefix))
+    left, right = st.columns(2)
+    left.button("Remove Last", on_click=remove_last)
+    right.button("Clear Session", on_click=clear_session)
+
+    try:
+        models = get_models()
+    except FileNotFoundError:
+        st.info("Build the local models before viewing recommendations.")
+        st.stop()
+    # Browsing the catalog should not rerun every model for an unchanged session.
+    if st.session_state.get("prediction_prefix") != prefix:
+        st.session_state.predictions = {name: predict(name, prefix, models) for name in MODELS}
+        st.session_state.prediction_prefix = prefix
+
+    st.subheader("3. Recommended items")
+    st.caption("Select a model tab to compare its top recommendations.")
+    for tab, name in zip(st.tabs(MODELS), MODELS):
+        with tab:
+            ranked = st.session_state.predictions[name]
+            if ranked is None:
+                st.info("Checkpoint unavailable.")
+                continue
+            for start in range(0, len(ranked), 5):
+                for offset, column in enumerate(st.columns(5)):
+                    position = start + offset
+                    if position >= len(ranked):
+                        break
+                    item = ranked[position]
+                    product_name, svg = item_product(item, ids)
+                    with column.container(border=True):
+                        st.caption(f"Rank {position + 1}")
+                        st.image(svg, width=64)
+                        st.markdown(f"**{product_name}**")
+                        st.caption(f"ItemID: {ids.get(str(item), 'Unknown')}")
+
 else:
-    st.subheader("Model comparison")
-    if results:
-        rows = [
-            {
-                "Model": name,
-                **{k: v for k, v in values.items() if not isinstance(v, dict)},
-            }
-            for name, values in results.items()
-        ]
-        table = pd.DataFrame(rows)
-        st.dataframe(table, width="stretch")
-        st.plotly_chart(comparison_figure(results), use_container_width=True)
-        model = st.selectbox("Prefix breakdown", list(results))
-        breakdown = [
-            {"Prefix length": k, **v}
-            for k, v in results[model].items()
-            if isinstance(v, dict)
-        ]
-        if breakdown:
-            st.dataframe(pd.DataFrame(breakdown), width="stretch")
-    else:
-        st.info("Run python src/run_all_eval.py first.")
+    st.header("Model comparison")
+    results = read_artifact("metrics.json")
+    table = pd.DataFrame({
+        name: {key: row[key] for key in ("Recall@10", "MRR@10", "NDCG@10", "avg_ms")}
+        for name, row in results.items()
+    }).T
+    st.dataframe(table)
+    st.bar_chart(table[["Recall@10", "MRR@10", "NDCG@10"]])

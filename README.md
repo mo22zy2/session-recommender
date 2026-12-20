@@ -1,45 +1,12 @@
-# Session-Based Next-Item Recommendation
+# Session-Based Next-Item Recommendation Application
 
-A YooChoose recommendation application that predicts the next item from an
-ordered sequence of clicks. The Streamlit dashboard lets you explore the data,
-compare models and inspect their top-10 recommendations.
-
-## Results
-
-Test-set results from the saved evaluation run.
-
-| Model | Recall@10 | MRR@10 |
-|---|---:|---:|
-| Popularity | 0.0327 | 0.0171 |
-| Rules | 0.2683 | 0.1546 |
-| PrefixSpan | 0.1203 | 0.0733 |
-| Session-KNN | **0.3943** | 0.1968 |
-| GRU4Rec | 0.3843 | **0.2000** |
-| SR-SAN | 0.3829 | 0.1943 |
-| Hybrid | 0.3352 | 0.1777 |
-
-![Model comparison](assets/metrics_comparison.png)
-
-Recall@10 measures how often the next item appears in the first ten results.
-MRR@10 rewards placing it near the top. Full metrics and prefix-length
-breakdowns are available in [metrics.json](artifacts/metrics.json).
-
-## Approach
-
-- **Preparation** cleans clicks, filters infrequent items and short sessions,
-  selects recent sessions and splits by session end time. Encoders and scalers
-  are fitted on training data.
-- **Mining** compares popularity, transition rules and PrefixSpan.
-- **Session-KNN** scores items using cosine similarity from shared sessions.
-- **Neural models** use a GRU and a self-attention model trained in Colab.
-- **Hybrid** blends model scores, with its weight selected on validation data.
-
-Evaluation excludes items already present in the prefix. Illustrations in the
-dashboard are demo artwork because YooChoose does not provide product photos.
+Predict the next YooChoose click from an ordered browsing session and compare
+seven recommendation methods. Streamlit displays the top ten eligible ItemIDs
+and the saved evaluation results.
 
 ## Setup
 
-Python 3.11 is recommended.
+Use Python 3.11 from the project root.
 
 ```bash
 conda create -n py311 python=3.11
@@ -47,46 +14,57 @@ conda activate py311
 pip install -r requirements.txt
 ```
 
-Prepared data and trained models are included. To launch the dashboard after
-installing dependencies, run `streamlit run app.py` from the project root.
-The raw dataset is excluded. To repeat preparation, download the
-[YooChoose dataset](https://zenodo.org/records/7412233) and place the headerless
-click file at `data/raw/yoochoose-clicks.dat`. The preparation notebook loads
-the raw file into memory and requires substantial RAM.
+Prepared data and trained checkpoints are included. To explore the application
+with the saved artifacts, run `streamlit run app.py`.
 
-## Run
+## Rebuild the pipeline
 
-The included artifacts allow immediate use of the dashboard. To rebuild them:
-
-1. Open `notebooks/01_clean_eda_features.ipynb` with the Python environment
-   above and run all cells. It generates the splits, encoded sequences and plots.
-2. From the project root, run the local models.
+1. Download the [YooChoose dataset](https://zenodo.org/records/7412233) and put
+   the click file at `data/raw/yoochoose-clicks.dat`. Raw data is excluded from
+   Git. The full file requires substantial memory.
+2. Run `notebooks/01_clean_eda_features.ipynb` from the project folder. It cleans
+   clicks, splits sessions by final timestamp, encodes items and scales elapsed
+   time using training data. Four exploration plots are saved in `assets/`.
+3. Build the local models.
 
    ```bash
    python src/models_mining.py
    python src/model_sknn.py
    ```
 
-3. In Colab, upload `data/for_colab/` and `artifacts/n_items.json` with their
-   directory structure. Run `notebooks/train_gru4rec.ipynb` on a GPU and
-   download `artifacts/gru4rec.pt` into the local `artifacts/` directory.
-   The optional `notebooks/train_srsan.ipynb` produces `artifacts/srsan.pt`.
-4. Evaluate and launch the dashboard.
+4. Reuse the included neural checkpoints or train on Colab. Upload
+   `data/for_colab/` and `artifacts/n_items.json` with their directory structure.
+   Run `notebooks/train_gru4rec.ipynb` and `notebooks/train_srsan.ipynb` on a GPU.
+   Download the checkpoints to `artifacts/`. Local scripts only run inference.
+5. Evaluate and launch.
 
    ```bash
    python src/run_all_eval.py
    streamlit run app.py
    ```
 
-The evaluation can take several minutes on CPU. The dashboard opens at the
-local URL printed by Streamlit.
+The evaluation selects the Hybrid weight on validation data and evaluates all
+models on the same test prefixes. Recommendations exclude observed items and
+fill short lists from training popularity. The script saves
+`artifacts/metrics.json`, `artifacts/hybrid_alpha.json` and
+`assets/metrics_comparison.png`.
 
-## Project layout
+In Streamlit, open **Recommendations** to search the catalog by demo name or
+ItemID, add items in browsing order, and compare the model tabs. Use Remove
+Last or Clear Session to change the sequence. SVG illustrations and names are
+consistent examples assigned for display; YooChoose has no verified product names.
 
-```text
-notebooks/   Preparation, exploration and neural training
-src/         Models, evaluation and dashboard logic
-assets/      Generated plots
-artifacts/   Metrics, summaries and locally generated model files
-app.py       Streamlit dashboard
-```
+## Project structure
+
+- `notebooks/` — preparation and Colab training
+- `src/` — splitting, plots, model scoring and evaluation
+- `data/processed/` — cleaned and prepared clicks
+- `data/for_colab/` — encoded session sequences
+- `artifacts/` — mappings, checkpoints and metrics
+- `assets/` — plots
+
+Time scaling is for educational analysis. The recommendation models primarily
+consume item sequences. Existing mappings are reused when rebuilding with
+matching training items to keep the checkpoints compatible.
+
+See [PROJECT_REPORT.md](PROJECT_REPORT.md) for the methods and conclusion.

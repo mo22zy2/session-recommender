@@ -1,15 +1,10 @@
-import json
 import os
 from collections import Counter, defaultdict
 from pathlib import Path
-import joblib
-import numpy as np
-import pandas as pd
 
-try:
-    from prefixspan import PrefixSpan
-except Exception:
-    PrefixSpan = None
+import joblib
+import pandas as pd
+from prefixspan import PrefixSpan
 
 
 def build_models(sessions, min_support=5, sample_size=50000):
@@ -17,7 +12,7 @@ def build_models(sessions, min_support=5, sample_size=50000):
     sessions = sessions[:sample_size]
     popularity = Counter(x for s in sessions for x in s)
     transitions = defaultdict(Counter)
-    item_counts = Counter(x for s in sessions for x in s)
+    total_clicks = sum(popularity.values())
     for s in sessions:
         for a, b in zip(s, s[1:]):
             transitions[a][b] += 1
@@ -29,20 +24,15 @@ def build_models(sessions, min_support=5, sample_size=50000):
         for b, count in values.items():
             if count >= min_support:
                 confidence = count / sum(values.values())
-                lift = confidence * (sum(item_counts.values()) / item_counts[b])
+                lift = confidence * (total_clicks / popularity[b])
                 rules[a][b] = confidence * lift
                 rule_stats[a][b] = {"confidence": confidence, "lift": lift}
     patterns = {}
-    if PrefixSpan is not None:
-        try:
-            miner = PrefixSpan(sessions[:5000])
-            miner.maxlen = 3
-            mined = miner.frequent(min_support)
-            for support, pattern in mined:
-                if 1 < len(pattern) <= 3:
-                    patterns["|".join(map(str, pattern))] = support
-        except Exception:
-            pass
+    miner = PrefixSpan(sessions[:5000])
+    miner.maxlen = 3
+    for support, pattern in miner.frequent(min_support):
+        if len(pattern) > 1:
+            patterns["|".join(map(str, pattern))] = support
     if not patterns:
         for s in sessions:
             for n in (2, 3):
