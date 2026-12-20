@@ -5,9 +5,10 @@
     "duplicates": 4032400
   },
   "after": {
-    "rows": 447584,
-    "sessions": 105465,
-    "items": 16884,
+    "rows": 447571,
+    "sessions": 105462,
+    "items": 16882,
+    "null_rows": 0,
     "duplicates": 0
   }
 }

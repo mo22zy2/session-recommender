@@ -33,8 +33,7 @@ def item_ids():
 @st.cache_data
 def catalog_names():
     ids = item_ids()
-    return [(int(item), item_product(item, ids)[0], str(raw_id))
-            for item, raw_id in ids.items()]
+    return [(int(item), item_product(item, ids)[0]) for item in ids]
 
 
 def add_item(item):
@@ -76,12 +75,15 @@ elif page == "Data exploration":
         "Session lengths": "session_length_distribution.png",
         "Item popularity": "item_frequency_long_tail.png",
         "Time difference before and after scaling": "time_diff_histograms.png",
+        "Browsing activity by weekday and hour (UTC)": "browsing_activity_heatmap.png",
     }
     for title, filename in plots.items():
         path = ROOT / "assets" / filename
         if path.exists():
             st.subheader(title)
             st.image(str(path))
+            if filename == "browsing_activity_heatmap.png":
+                st.caption("Training clicks in UTC. Gray rows fall outside the training date range.")
         else:
             st.info(f"Run the preparation notebook to create {filename}.")
 
@@ -98,13 +100,13 @@ elif page == "Recommendations":
     if "catalog_page" not in st.session_state:
         st.session_state.catalog_page = 0
 
-    st.caption("Names and illustrations are examples. ItemIDs identify the actual catalog entries.")
+    st.caption("Names and illustrations are examples. Demo model codes include the original ItemID.")
     st.subheader("1. Choose items")
-    query = st.text_input("Search by name or ItemID", placeholder="e.g. headphones",
+    query = st.text_input("Search by name, model code or ItemID", placeholder="e.g. headphones",
                           on_change=reset_page).strip().lower()
     catalog = catalog_names()
     if query:
-        catalog = [row for row in catalog if query in row[1].lower() or query in row[2].lower()]
+        catalog = [row for row in catalog if query in row[1].lower()]
 
     page_size = 8
     pages = max(1, (len(catalog) + page_size - 1) // page_size)
@@ -120,12 +122,11 @@ elif page == "Recommendations":
         st.info("No items match this search.")
     visible = catalog[current * page_size:(current + 1) * page_size]
     for start in range(0, len(visible), 4):
-        for column, (item, name, raw_id) in zip(st.columns(4), visible[start:start + 4]):
+        for column, (item, name) in zip(st.columns(4), visible[start:start + 4]):
             with column.container(border=True):
                 _, svg = item_product(item, ids)
                 st.image(svg, width=72)
                 st.markdown(f"**{name}**")
-                st.caption(f"ID: {raw_id}")
                 st.button("Add", key=f"add_{item}", use_container_width=True,
                           on_click=add_item, args=(item,))
 
@@ -134,7 +135,7 @@ elif page == "Recommendations":
     if not prefix:
         st.info("Click an icon to add an item to your session.")
         st.stop()
-    st.write(" → ".join(f"{item_product(item, ids)[0]} ({ids[str(item)]})" for item in prefix))
+    st.write(" → ".join(item_product(item, ids)[0] for item in prefix))
     left, right = st.columns(2)
     left.button("Remove Last", on_click=remove_last)
     right.button("Clear Session", on_click=clear_session)
@@ -168,7 +169,6 @@ elif page == "Recommendations":
                         st.caption(f"Rank {position + 1}")
                         st.image(svg, width=64)
                         st.markdown(f"**{product_name}**")
-                        st.caption(f"ItemID: {ids.get(str(item), 'Unknown')}")
 
 else:
     st.header("Model comparison")
@@ -179,3 +179,13 @@ else:
     }).T
     st.dataframe(table)
     st.bar_chart(table[["Recall@10", "MRR@10", "NDCG@10"]])
+    for title, filename in {
+        "Performance by prefix length": "performance_by_prefix_length.png",
+        "Accuracy vs inference time": "accuracy_vs_inference_time.png",
+    }.items():
+        st.subheader(title)
+        path = ROOT / "assets" / filename
+        if path.exists():
+            st.image(str(path))
+        else:
+            st.info("Run python src/plot_metrics.py to generate this plot.")

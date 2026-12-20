@@ -13,6 +13,7 @@ from hybrid import blend, choose_alpha, gru_scores, weighted_blend
 from model_sknn import score_sknn
 from model_srsan import load_srsan, score_srsan
 from models_mining import score_popularity, score_prefixspan, score_rules
+from plot_metrics import plot_metrics
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ["Popularity", "Rules", "PrefixSpan", "Session-KNN", "GRU4Rec", "SR-SAN", "Hybrid"]
@@ -130,7 +131,8 @@ def main():
     fig.tight_layout()
     fig.savefig(assets / "metrics_comparison.png")
     plt.close(fig)
-    print("Saved metrics, hybrid weight and comparison plot")
+    plot_metrics(results, assets)
+    print("Saved metrics, hybrid weight and comparison plots")
 
 
 if __name__ == "__main__":

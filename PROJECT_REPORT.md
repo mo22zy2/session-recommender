@@ -19,9 +19,12 @@ using the training vocabulary. Elapsed time is log-transformed and
 standardized with a scaler fitted on training clicks. The scaled feature is
 saved for analysis; the models primarily use item sequences.
 
-Four plots show cleaning counts, session lengths, item popularity and elapsed
+Plots show cleaning counts, session lengths, item popularity and elapsed
 time before and after scaling. Full raw counts and retained-sample plots have
-separate labels because sampling also reduces the data volume.
+separate labels because sampling also reduces the data volume. The activity
+heatmap counts training clicks by weekday and hour in UTC. Gray rows indicate
+weekdays outside the training date range. Counts reflect the retained sample
+and its coverage, including partial days.
 
 ## Methods
 
@@ -61,6 +64,17 @@ prefixes.
 
 The source is [metrics.json](artifacts/metrics.json).
 
+### Additional comparisons
+
+The [prefix-length plot](assets/performance_by_prefix_length.png) compares
+Recall@10 and MRR@10 for short, medium and long observed sequences.
+The [accuracy and time plot](assets/accuracy_vs_inference_time.png) compares
+Recall@10 with measured average prediction time on a logarithmic time axis.
+Timings depend on the evaluation machine and workload.
+
+The [activity heatmap](assets/browsing_activity_heatmap.png) shows click
+counts, which can reflect differences in date coverage as well as activity.
+
 ## Conclusion
 
-Session-KNN achieved the highest Recall@10 (0.3943), while GRU4Rec achieved the highest MRR@10 (0.2000). The results apply to the retained recent-session sample and the shared ranking policy. Further work could investigate performance by prefix length.
+Session-KNN achieved the highest Recall@10 (0.3943), while GRU4Rec achieved the highest MRR@10 (0.2000). The results apply to the retained recent-session sample and the shared ranking policy. The prefix-length plot shows how performance varies with the amount of observed browsing history.

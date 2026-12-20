@@ -23,13 +23,15 @@ PRODUCTS = (
 
 
 def item_product(encoded_item, inverse_ids):
-    """Return a stable demo name and SVG for an item."""
+    """Return a unique demo label and stable SVG for an item."""
     raw_id = inverse_ids.get(str(encoded_item))
     if raw_id is None:
         name, drawing = "Unknown item", '<rect x="12" y="12" width="40" height="40" rx="8"/><path d="M26 25a6 6 0 1 1 10 5l-4 4m0 7h0"/>'
     else:
         digest = hashlib.sha256(str(raw_id).encode("utf-8")).digest()
         name, drawing = PRODUCTS[int.from_bytes(digest[:8], "big") % len(PRODUCTS)]
+        initials = "".join(word[0] for word in name.split())
+        name = f"{name} · {initials}-{raw_id}"
     svg = (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
         '<rect width="64" height="64" rx="14" fill="#e7f1ff"/>'
